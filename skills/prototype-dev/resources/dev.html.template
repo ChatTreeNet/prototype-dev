@@ -1,0 +1,2070 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Developer Preview</title>
+    <script src="./dev.config.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <script>
+        (function () {
+            var cfg = window.PROTO_DEV_CONFIG || {};
+            var theme = cfg.theme || {};
+            window.tailwind = window.tailwind || {};
+            tailwind.config = {
+                theme: {
+                    extend: {
+                        colors: {
+                            primary: theme.primary || '#6366f1',
+                            secondary: theme.secondary || '#8b5cf6',
+                            accent: theme.accent || '#f59e0b'
+                        }
+                    }
+                }
+            };
+        })();
+    </script>
+    <style>
+        :root {
+            --dev-primary: #6366f1;
+            --dev-secondary: #8b5cf6;
+            --dev-accent: #f59e0b;
+        }
+
+        .dev-grid {
+            display: grid;
+            grid-template-columns: 300px 1fr;
+            grid-template-rows: minmax(0, 1fr);
+            height: 100vh;
+            overflow: hidden;
+        }
+        .dev-grid.comparison-mode {
+            grid-template-columns: 350px 1fr 1fr;
+        }
+        .dev-sidebar {
+            min-height: 0;
+            min-width: 0;
+        }
+        .iframe-container {
+            position: relative;
+            height: 100%;
+            min-height: 0;
+            min-width: 0;
+            overflow: hidden;
+            border-right: 1px solid #e5e7eb;
+        }
+
+        /* Split controls for comparison mode */
+        .controls-container {
+            display: block;
+        }
+        .controls-split {
+            display: none;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+        .comparison-mode .controls-container {
+            display: none;
+        }
+        .comparison-mode .controls-split {
+            display: grid;
+        }
+        .comparison-only {
+            display: none;
+        }
+        .comparison-mode .comparison-only {
+            display: block;
+        }
+
+        .control-column {
+            padding: 8px;
+            border-radius: 8px;
+            border: 1px solid rgba(255,255,255,0.1);
+            min-width: 0;
+        }
+        .control-column.left {
+            background: rgba(99, 102, 241, 0.08);
+        }
+        .control-column.right {
+            background: rgba(139, 92, 246, 0.08);
+        }
+        .control-column h4 {
+            font-size: 10px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: #9CA3AF;
+            margin-bottom: 8px;
+            text-align: center;
+        }
+        .control-column.left h4 { color: #A5B4FC; }
+        .control-column.right h4 { color: #C4B5FD; }
+
+        .device-screen iframe {
+            border: none;
+            width: 100%;
+            height: 100%;
+            border-radius: inherit;
+            transform-origin: top left;
+            background: #fff;
+            box-sizing: border-box;
+        }
+
+        .device-ui-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            pointer-events: none;
+            z-index: 10;
+            border-radius: inherit;
+            overflow: hidden;
+            transform-origin: top left;
+        }
+
+        .page-tab.active,
+        .page-tab-left.active {
+            background: linear-gradient(135deg, var(--dev-primary) 0%, var(--dev-secondary) 100%);
+            color: white;
+        }
+        .page-tab-right.active {
+            background: linear-gradient(135deg, var(--dev-secondary) 0%, var(--dev-primary) 100%);
+            color: white;
+        }
+
+        .device-frame {
+            height: 100%;
+            width: 100%;
+            display: flex;
+            align-items: flex-start;
+            justify-content: flex-start;
+            background: #f3f4f6;
+            transition: all 0.25s ease;
+            position: relative;
+            overflow: auto;
+            padding: 20px;
+        }
+        .device-screen {
+            background: white;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            transition: width 0.25s ease, height 0.25s ease, transform 0.2s ease, border-radius 0.2s ease;
+            position: relative;
+            transform-origin: center center;
+            margin: auto;
+            flex-shrink: 0;
+        }
+
+        /* iOS Overlays */
+        .ios-status-bar {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 44px;
+            background: linear-gradient(to bottom, rgba(0,0,0,0.08) 0%, rgba(0,0,0,0.03) 100%);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 20px;
+            font-size: 14px;
+            font-weight: 600;
+            color: #000;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui;
+        }
+        .ios-safari-addressbar {
+            position: absolute;
+            top: 44px;
+            left: 0;
+            right: 0;
+            height: 50px;
+            background: rgba(248, 248, 248, 0.94);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-bottom: 0.5px solid rgba(0,0,0,0.1);
+            display: flex;
+            align-items: center;
+            padding: 0 16px;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui;
+        }
+        .safari-address-field {
+            flex: 1;
+            height: 36px;
+            background: rgba(142, 142, 147, 0.12);
+            border-radius: 10px;
+            padding: 0 12px;
+            font-size: 15px;
+            color: #000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .safari-reload-btn {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background: transparent;
+            border: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-left: 12px;
+            color: #007AFF;
+            font-size: 16px;
+            cursor: pointer;
+            pointer-events: auto;
+        }
+        .ios-safari-toolbar {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 83px;
+            background: rgba(248, 248, 248, 0.94);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-top: 0.5px solid rgba(0,0,0,0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 20px 34px 20px;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui;
+        }
+        .safari-tool-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            width: 44px;
+            height: 44px;
+            color: #007AFF;
+        }
+        .safari-tool-item.disabled { color: #C7C7CC; }
+        .safari-tool-item i { font-size: 20px; }
+        .safari-tool-item .tab-count {
+            font-size: 13px;
+            font-weight: 600;
+            border: 1.5px solid #007AFF;
+            border-radius: 4px;
+            width: 22px;
+            height: 22px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* iPad Overlay */
+        .ipad-status-bar {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 24px;
+            background: rgba(0,0,0,0.05);
+            backdrop-filter: blur(20px);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 24px;
+            font-size: 13px;
+            font-weight: 500;
+            color: #000;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui;
+        }
+
+        /* macOS Menu Bar */
+        .macos-menu-bar {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 28px;
+            background: rgba(246, 246, 246, 0.85);
+            backdrop-filter: blur(20px);
+            border-bottom: 1px solid rgba(0,0,0,0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 16px;
+            font-size: 13px;
+            color: #000;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui;
+        }
+        .macos-menu-left {
+            display: flex;
+            align-items: center;
+            gap: 18px;
+        }
+        .macos-menu-right {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        /* Desktop App Window Titlebar (Electron / Native Window shell) */
+        .desktop-window-bar {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 36px;
+            background: linear-gradient(180deg, #f9fafb 0%, #f1f3f5 100%);
+            border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0 14px;
+            font-size: 12px;
+            font-weight: 600;
+            color: #374151;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui;
+        }
+        .desktop-window-bar .macos-traffic-lights {
+            position: absolute;
+            left: 14px;
+        }
+
+        .macos-traffic-lights {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+        .macos-traffic-light {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            border: 0.5px solid rgba(0,0,0,0.1);
+        }
+        .macos-traffic-light.red { background: #FF5F57; }
+        .macos-traffic-light.yellow { background: #FFBD2E; }
+        .macos-traffic-light.green { background: #28CA42; }
+
+        .zoom-controls {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            z-index: 40;
+            background: rgba(17, 24, 39, 0.88);
+            border-radius: 8px;
+            padding: 6px 10px;
+            color: white;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.1);
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 13px;
+        }
+        .zoom-controls button {
+            background: none;
+            border: none;
+            color: white;
+            cursor: pointer;
+            padding: 4px 7px;
+            border-radius: 4px;
+            transition: all 0.2s ease;
+        }
+        .zoom-controls button:hover {
+            background: rgba(255,255,255,0.2);
+        }
+        .zoom-controls span {
+            font-weight: 500;
+            min-width: 44px;
+            text-align: center;
+            display: inline-block;
+        }
+
+        .dev-sidebar::-webkit-scrollbar { width: 5px; }
+        .dev-sidebar::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.15);
+            border-radius: 999px;
+        }
+
+        /* Parameter & Form Controls */
+        .param-seg-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+            background: rgba(31, 41, 55, 0.9);
+            padding: 3px;
+            border-radius: 7px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .param-seg-btn {
+            flex: 1 1 auto;
+            min-width: 0;
+            border: none;
+            background: transparent;
+            color: #d1d5db;
+            font-size: 11px;
+            padding: 4px 7px;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .param-seg-btn:hover {
+            background: rgba(255, 255, 255, 0.08);
+            color: #fff;
+        }
+        .param-seg-btn.active {
+            background: var(--dev-primary);
+            color: #fff;
+            font-weight: 600;
+        }
+        .param-seg-btn.active.right-active {
+            background: var(--dev-secondary);
+        }
+        .param-select, .dev-input {
+            width: 100%;
+            background: #1f2937;
+            color: #f3f4f6;
+            border: 1px solid #374151;
+            border-radius: 6px;
+            padding: 5px 8px;
+            font-size: 12px;
+            outline: none;
+        }
+        .param-select:focus, .dev-input:focus {
+            border-color: var(--dev-primary);
+        }
+        .param-toggle-btn {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: #1f2937;
+            border: 1px solid #374151;
+            border-radius: 6px;
+            padding: 5px 9px;
+            font-size: 12px;
+            color: #e5e7eb;
+            cursor: pointer;
+        }
+        .param-toggle-pill {
+            width: 28px;
+            height: 16px;
+            border-radius: 999px;
+            background: #4b5563;
+            position: relative;
+            transition: background 0.15s ease;
+            flex-shrink: 0;
+        }
+        .param-toggle-pill::after {
+            content: "";
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #fff;
+            transition: transform 0.15s ease;
+        }
+        .param-toggle-btn.is-on .param-toggle-pill {
+            background: var(--dev-primary);
+        }
+        .param-toggle-btn.is-on.right-active .param-toggle-pill {
+            background: var(--dev-secondary);
+        }
+        .param-toggle-btn.is-on .param-toggle-pill::after {
+            transform: translateX(12px);
+        }
+    </style>
+</head>
+<body class="bg-gray-100">
+    <!-- Missing Config Banner -->
+    <div id="configMissingBanner" class="hidden fixed inset-0 z-50 bg-gray-950 text-white flex items-center justify-center p-6">
+        <div class="max-w-lg w-full bg-gray-900 border border-gray-800 rounded-2xl p-6 shadow-2xl">
+            <div class="flex items-center space-x-3 mb-3">
+                <div class="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center">
+                    <i class="fas fa-exclamation-triangle"></i>
+                </div>
+                <div>
+                    <h2 class="text-lg font-bold">Missing dev.config.js</h2>
+                    <p class="text-xs text-gray-400">未检测到当前目录的 <code>dev.config.js</code> 配置文件</p>
+                </div>
+            </div>
+            <p class="text-sm text-gray-300 leading-relaxed mb-4">
+                请在当前原型目录创建 <code>dev.config.js</code> 并定义 <code>window.PROTO_DEV_CONFIG</code>，然后刷新本页面。
+            </p>
+            <pre class="bg-black/60 border border-gray-800 rounded-lg p-3 text-xs text-gray-300 overflow-x-auto">window.PROTO_DEV_CONFIG = {
+  id: 'my-app',
+  name: 'My Product',
+  pages: [{ id: 'home', title: 'Home', file: 'index.html' }]
+};</pre>
+        </div>
+    </div>
+
+    <div class="dev-grid" id="devGrid">
+        <!-- Sidebar -->
+        <aside class="dev-sidebar bg-gray-900 text-white p-4 overflow-y-auto flex flex-col">
+            <!-- Header -->
+            <div class="mb-4">
+                <div class="flex items-center space-x-2.5 mb-1.5">
+                    <div id="brandBadge" class="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0" style="background: linear-gradient(135deg, var(--dev-primary), var(--dev-secondary));">
+                        <i id="brandIcon" class="fas fa-layer-group text-white text-sm"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <div id="brandName" class="text-base font-bold truncate">Product</div>
+                        <div id="brandSubtitle" class="text-[11px] text-gray-400 truncate">Developer Preview</div>
+                    </div>
+                </div>
+
+                <button onclick="visitLiveSite()" class="mt-2.5 w-full bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition-all duration-150 shadow-md flex items-center justify-center">
+                    <i class="fas fa-external-link-alt mr-2"></i>Visit Live Page
+                </button>
+            </div>
+
+            <!-- Scenarios / User Flow Presets (Shown only if configured) -->
+            <div id="scenariosSection" class="hidden mb-4 p-2.5 rounded-lg bg-gray-800/70 border border-gray-700/70">
+                <div class="flex items-center justify-between mb-1.5">
+                    <h3 class="text-[11px] font-semibold text-gray-300 uppercase tracking-wider">
+                        <i class="fas fa-route mr-1 text-indigo-400"></i>Scenarios
+                    </h3>
+                    <span id="scenarioCounter" class="text-[10px] px-1.5 py-0.5 rounded bg-gray-900 text-gray-300 font-mono">Custom</span>
+                </div>
+                <select id="scenarioSelect" class="param-select mb-2"></select>
+                <div id="scenarioDesc" class="hidden text-[11px] text-gray-400 leading-snug mb-2"></div>
+                <div class="grid grid-cols-2 gap-1.5">
+                    <button id="btnPrevScenario" onclick="stepScenario(-1)" class="px-2 py-1 rounded bg-gray-700 hover:bg-gray-600 text-[11px] text-gray-200 transition-colors">
+                        <i class="fas fa-chevron-left mr-1"></i>Prev
+                    </button>
+                    <button id="btnNextScenario" onclick="stepScenario(1)" class="px-2 py-1 rounded bg-gray-700 hover:bg-gray-600 text-[11px] text-gray-200 transition-colors">
+                        Next<i class="fas fa-chevron-right ml-1"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- View Mode -->
+            <div class="mb-4">
+                <h3 class="text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-2">View Mode</h3>
+                <div class="grid grid-cols-2 gap-1.5 bg-gray-800 p-1 rounded-lg">
+                    <button id="btnSingleView" onclick="setSingleView()" class="px-2.5 py-1.5 rounded-md bg-primary text-white text-xs font-medium transition-colors">
+                        <i class="fas fa-desktop mr-1"></i>Single
+                    </button>
+                    <button id="btnComparisonView" onclick="setComparisonView()" class="px-2.5 py-1.5 rounded-md hover:bg-gray-700 text-gray-300 text-xs font-medium transition-colors">
+                        <i class="fas fa-columns mr-1"></i>Compare
+                    </button>
+                </div>
+                <button onclick="syncLeftToRight()" class="comparison-only mt-2 w-full px-2.5 py-1.5 rounded-md bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 text-[11px] transition-colors">
+                    <i class="fas fa-copy mr-1.5 text-indigo-400"></i>同步左屏页面到右屏对比
+                </button>
+            </div>
+
+            <!-- Single Mode Controls -->
+            <div class="controls-container">
+                <!-- Device Preview -->
+                <div id="singleDeviceSection" class="mb-4">
+                    <h3 class="text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-2">Device</h3>
+                    <div id="singleDevicesList" class="space-y-1"></div>
+                </div>
+
+                <!-- Page Navigation with Search & Module Groups -->
+                <div class="mb-4">
+                    <div class="flex items-center justify-between mb-2">
+                        <h3 class="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">Pages</h3>
+                        <span id="singlePagesCount" class="text-[10px] text-gray-500 font-mono"></span>
+                    </div>
+                    <div id="pageSearchWrap" class="relative mb-2">
+                        <i class="fas fa-search absolute left-2.5 top-2 text-gray-500 text-[11px]"></i>
+                        <input id="singlePageSearch" type="text" placeholder="Search pages..." class="dev-input pl-7 py-1 text-[11px]" />
+                    </div>
+                    <div id="singlePagesList" class="space-y-1.5"></div>
+                </div>
+
+                <!-- Dynamic Parameters Panel -->
+                <div class="mb-5" id="singleParamsSection">
+                    <div class="flex items-center justify-between mb-2">
+                        <h3 class="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">Parameters</h3>
+                        <button onclick="resetParams('single')" class="text-[11px] text-gray-400 hover:text-white transition-colors" title="Reset parameters to defaults">
+                            <i class="fas fa-undo mr-1"></i>Reset
+                        </button>
+                    </div>
+                    <div id="singleParamsContainer" class="space-y-2.5"></div>
+                    <div id="singleQueryPreview" class="mt-2.5 px-2.5 py-1.5 rounded bg-gray-950/70 border border-gray-800 text-[11px] font-mono text-indigo-300 break-all"></div>
+                </div>
+            </div>
+
+            <!-- Comparison Mode Split Controls -->
+            <div class="controls-split mb-5">
+                <div class="control-column left">
+                    <h4>Left</h4>
+                    <div id="leftDeviceSection" class="mb-3">
+                        <h3 class="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1.5">Device</h3>
+                        <div id="leftDevicesList" class="space-y-1"></div>
+                    </div>
+                    <div class="mb-3">
+                        <h3 class="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1.5">Pages</h3>
+                        <div id="leftPagesList" class="space-y-1"></div>
+                    </div>
+                    <div id="leftParamsSection">
+                        <div class="flex items-center justify-between mb-1.5">
+                            <h3 class="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Params</h3>
+                            <button onclick="resetParams('left')" class="text-[10px] text-gray-400 hover:text-white" title="Reset left params">Reset</button>
+                        </div>
+                        <div id="leftParamsContainer" class="space-y-2"></div>
+                    </div>
+                </div>
+
+                <div class="control-column right">
+                    <h4>Right</h4>
+                    <div id="rightDeviceSection" class="mb-3">
+                        <h3 class="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1.5">Device</h3>
+                        <div id="rightDevicesList" class="space-y-1"></div>
+                    </div>
+                    <div class="mb-3">
+                        <h3 class="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1.5">Pages</h3>
+                        <div id="rightPagesList" class="space-y-1"></div>
+                    </div>
+                    <div id="rightParamsSection">
+                        <div class="flex items-center justify-between mb-1.5">
+                            <h3 class="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Params</h3>
+                            <button onclick="resetParams('right')" class="text-[10px] text-gray-400 hover:text-white" title="Reset right params">Reset</button>
+                        </div>
+                        <div id="rightParamsContainer" class="space-y-2"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Developer Tools -->
+            <div class="mb-4 mt-auto">
+                <h3 class="text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-2">Tools</h3>
+                <div class="grid grid-cols-3 gap-1.5">
+                    <button onclick="refreshIframe()" class="px-2 py-1.5 rounded bg-gray-800 hover:bg-gray-700 transition-colors text-[11px] text-center" title="Refresh (Cmd/Ctrl+R)">
+                        <i class="fas fa-redo block mb-0.5"></i>Refresh
+                    </button>
+                    <button id="btnCopyUrl" onclick="copyShareUrl()" class="px-2 py-1.5 rounded bg-gray-800 hover:bg-gray-700 transition-colors text-[11px] text-center" title="Copy Share Link">
+                        <i class="fas fa-link block mb-0.5"></i>Copy URL
+                    </button>
+                    <button onclick="toggleNotes()" class="px-2 py-1.5 rounded bg-gray-800 hover:bg-gray-700 transition-colors text-[11px] text-center" title="Toggle Notes (Cmd/Ctrl+N)">
+                        <i class="fas fa-sticky-note block mb-0.5"></i>Notes
+                    </button>
+                </div>
+
+                <div class="mt-3 p-2.5 bg-gray-800/80 border border-gray-700/60 rounded-lg text-[11px]">
+                    <div class="text-gray-400 mb-0.5">Viewport / Simulation</div>
+                    <div id="deviceSimStatus" class="text-emerald-400 font-mono truncate"></div>
+                </div>
+            </div>
+
+            <div class="border-t border-gray-800 pt-3">
+                <div class="text-[11px] text-gray-400 flex justify-between items-center">
+                    <span>Last Updated</span>
+                    <span id="lastUpdated" class="text-gray-300"></span>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content Area 1 -->
+        <div class="iframe-container" id="iframeContainer1">
+            <div class="device-frame">
+                <div class="device-screen">
+                    <iframe id="previewIframe1" name="proto-dev-slot-1" src="about:blank"></iframe>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Content Area 2 (Hidden by default) -->
+        <div class="iframe-container hidden" id="iframeContainer2">
+            <div class="device-frame">
+                <div class="device-screen">
+                    <iframe id="previewIframe2" name="proto-dev-slot-2" src="about:blank"></iframe>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Zoom Controls -->
+    <div class="zoom-controls">
+        <button onclick="zoomOut()" title="Zoom Out"><i class="fas fa-minus"></i></button>
+        <span id="zoomLevel">100%</span>
+        <button onclick="zoomIn()" title="Zoom In"><i class="fas fa-plus"></i></button>
+    </div>
+
+    <!-- Notes Panel -->
+    <div id="notesPanel" class="fixed bottom-0 left-0 right-0 bg-white shadow-2xl border-t border-gray-200 transform translate-y-full transition-transform duration-300 z-50">
+        <div class="p-4 border-b border-gray-200 flex justify-between items-center">
+            <h3 class="text-base font-semibold text-gray-800">
+                Page Notes <span id="notesPageLabel" class="text-xs font-normal text-gray-500 ml-2"></span>
+            </h3>
+            <div class="flex space-x-2">
+                <button id="btnSaveNotes" onclick="saveNotes()" class="px-3 py-1 bg-primary text-white rounded text-sm hover:opacity-90 transition-opacity">
+                    <i class="fas fa-save mr-1"></i>Save
+                </button>
+                <button onclick="clearNotes()" class="px-3 py-1 bg-gray-500 text-white rounded text-sm hover:bg-gray-600 transition-colors">
+                    <i class="fas fa-trash mr-1"></i>Clear
+                </button>
+                <button onclick="toggleNotes()" class="px-3 py-1 bg-gray-200 text-gray-700 rounded text-sm hover:bg-gray-300 transition-colors">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+        </div>
+        <div class="p-4">
+            <textarea id="pageNotes" class="w-full h-36 p-3 border border-gray-300 rounded-lg resize-none focus:ring-2 focus:ring-primary focus:border-transparent text-sm" placeholder="Add your notes about this page..."></textarea>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            'use strict';
+
+            var config = window.PROTO_DEV_CONFIG;
+            if (!config || !Array.isArray(config.pages) || config.pages.length === 0) {
+                document.addEventListener('DOMContentLoaded', function () {
+                    document.getElementById('configMissingBanner').classList.remove('hidden');
+                    document.getElementById('devGrid').classList.add('hidden');
+                });
+                return;
+            }
+
+            var theme = config.theme || {};
+            document.documentElement.style.setProperty('--dev-primary', theme.primary || '#6366f1');
+            document.documentElement.style.setProperty('--dev-secondary', theme.secondary || '#8b5cf6');
+            document.documentElement.style.setProperty('--dev-accent', theme.accent || '#f59e0b');
+            document.title = (config.name || 'Prototype') + ' - Developer Preview';
+
+            var BUILTIN_DEVICES = {
+                desktop: {
+                    id: 'desktop',
+                    name: 'MacBook Pro 14"',
+                    shortName: 'Mac',
+                    width: 1440,
+                    height: 900,
+                    compareWidth: 720,
+                    compareHeight: 450,
+                    icon: 'fas fa-laptop',
+                    ua: 'MacIntel',
+                    shell: 'macos',
+                    fullWidthInSingle: true,
+                    background: 'linear-gradient(145deg, #2c3e50 0%, #34495e 100%)',
+                    padding: '16px',
+                    comparePadding: '10px',
+                    borderRadius: '6px'
+                },
+                client: {
+                    id: 'client',
+                    name: 'Desktop Client',
+                    shortName: 'App',
+                    width: 1080,
+                    height: 720,
+                    compareWidth: 540,
+                    compareHeight: 360,
+                    icon: 'fas fa-window-maximize',
+                    ua: 'Electron',
+                    shell: 'window',
+                    background: 'linear-gradient(145deg, #1f2937 0%, #334155 100%)',
+                    padding: '16px',
+                    comparePadding: '10px',
+                    borderRadius: '12px'
+                },
+                tablet: {
+                    id: 'tablet',
+                    name: 'iPad Pro 11"',
+                    shortName: 'iPad',
+                    width: 768,
+                    height: 1024,
+                    compareWidth: 540,
+                    compareHeight: 720,
+                    icon: 'fas fa-tablet-alt',
+                    ua: 'iPad',
+                    shell: 'ipad',
+                    background: 'radial-gradient(circle at 70% 30%, #8EC5FC 0%, #E0C3FC 100%)',
+                    padding: '16px',
+                    comparePadding: '12px',
+                    borderRadius: '12px'
+                },
+                mobile: {
+                    id: 'mobile',
+                    name: 'iPhone 15 Pro',
+                    shortName: 'iPhone',
+                    width: 375,
+                    height: 812,
+                    compareWidth: 300,
+                    compareHeight: 600,
+                    icon: 'fas fa-mobile-alt',
+                    ua: 'iPhone',
+                    shell: 'ios',
+                    background: 'radial-gradient(circle at 30% 40%, #667eea 0%, #764ba2 100%)',
+                    padding: '20px',
+                    comparePadding: '14px',
+                    borderRadius: '20px'
+                }
+            };
+
+            function parsePx(val, fallback) {
+                if (typeof val === 'number' && !isNaN(val)) return val;
+                if (typeof val === 'string') {
+                    var n = parseFloat(val);
+                    if (!isNaN(n)) return n;
+                }
+                return fallback;
+            }
+
+            function normalizeDevice(entry) {
+                var raw = typeof entry === 'string'
+                    ? (BUILTIN_DEVICES[entry] || { id: entry })
+                    : Object.assign({}, (entry && entry.id && BUILTIN_DEVICES[entry.id]) ? BUILTIN_DEVICES[entry.id] : {}, entry || {});
+                var w = parsePx(raw.width, 1280);
+                var h = parsePx(raw.height, 800);
+                var defaultScale = w >= 1200 ? 0.5 : (w >= 700 ? 0.65 : 0.8);
+                var cw = parsePx(raw.compareWidth, Math.round(w * defaultScale));
+                var ch = parsePx(raw.compareHeight, Math.round(h * defaultScale));
+                var shell = raw.shell || (raw.id === 'mobile' ? 'ios' : (raw.id === 'tablet' ? 'ipad' : 'window'));
+                return {
+                    id: raw.id,
+                    name: raw.name || raw.id,
+                    shortName: raw.shortName || raw.name || raw.id,
+                    width: w,
+                    height: h,
+                    compareWidth: cw,
+                    compareHeight: ch,
+                    icon: raw.icon || (shell === 'ios' ? 'fas fa-mobile-alt' : (shell === 'ipad' ? 'fas fa-tablet-alt' : 'fas fa-desktop')),
+                    ua: raw.ua || (shell === 'ios' ? 'iPhone' : (shell === 'ipad' ? 'iPad' : 'MacIntel')),
+                    shell: shell,
+                    fullWidthInSingle: Boolean(raw.fullWidthInSingle),
+                    background: raw.background || (shell === 'window'
+                        ? 'linear-gradient(145deg, #1f2937 0%, #334155 100%)'
+                        : 'linear-gradient(145deg, #2c3e50 0%, #34495e 100%)'),
+                    padding: raw.padding || '16px',
+                    comparePadding: raw.comparePadding || '10px',
+                    borderRadius: raw.borderRadius || (shell === 'ios' ? '20px' : (shell === 'window' || shell === 'ipad' ? '12px' : '6px'))
+                };
+            }
+
+            var rawDevices = (Array.isArray(config.devices) && config.devices.length > 0)
+                ? config.devices
+                : ['desktop', 'tablet', 'mobile'];
+            var devicesList = rawDevices.map(normalizeDevice);
+            var devicesMap = {};
+            devicesList.forEach(function (d) { devicesMap[d.id] = d; });
+
+            function getDeviceById(id) {
+                return devicesMap[id] || devicesList[0];
+            }
+
+            var scenariosList = Array.isArray(config.scenarios) ? config.scenarios : [];
+            var activeScenarioId = null;
+
+            var currentZoom = 100;
+            var currentMode = 'single';
+            var notesVisible = false;
+            var bridgeReady = { 1: false, 2: false };
+            var pageSearchQuery = '';
+            var collapsedGroups = {};
+
+            function getPageById(pageId) {
+                return config.pages.find(function (p) { return p.id === pageId; }) || config.pages[0];
+            }
+
+            function getPageByFile(filename) {
+                return config.pages.find(function (p) { return p.file === filename; }) || null;
+            }
+
+            function getMergedParamDefs(page) {
+                var defs = {};
+                if (config.globalParams && typeof config.globalParams === 'object') {
+                    Object.keys(config.globalParams).forEach(function (k) { defs[k] = config.globalParams[k]; });
+                }
+                if (page && page.params && typeof page.params === 'object') {
+                    Object.keys(page.params).forEach(function (k) { defs[k] = page.params[k]; });
+                }
+                return defs;
+            }
+
+            function getDefaultParamsForPage(page) {
+                var defs = getMergedParamDefs(page);
+                var result = {};
+                Object.keys(defs).forEach(function (k) {
+                    if (defs[k].default !== undefined) {
+                        result[k] = String(defs[k].default);
+                    } else if (Array.isArray(defs[k].options) && defs[k].options.length > 0) {
+                        result[k] = String(defs[k].options[0].value);
+                    }
+                });
+                return result;
+            }
+
+            function sanitizeParamsForPage(page, rawParams) {
+                var defaults = getDefaultParamsForPage(page);
+                var next = Object.assign({}, defaults);
+                if (rawParams && typeof rawParams === 'object') {
+                    Object.keys(defaults).forEach(function (k) {
+                        if (rawParams[k] !== undefined && rawParams[k] !== null && rawParams[k] !== '') {
+                            next[k] = String(rawParams[k]);
+                        }
+                    });
+                }
+                return next;
+            }
+
+            var viewports = {
+                left: { device: devicesList[0].id, pageId: config.pages[0].id, params: {} },
+                right: { device: (devicesList[1] || devicesList[0]).id, pageId: (config.pages[1] || config.pages[0]).id, params: {} }
+            };
+
+            function initStateFromConfigAndUrl() {
+                var urlParams = new URLSearchParams(window.location.search);
+                var scenarioParam = urlParams.get('scenario');
+                if (scenarioParam) {
+                    var matchedScenario = scenariosList.find(function (s) { return s.id === scenarioParam; });
+                    if (matchedScenario) {
+                        applyScenarioObject(matchedScenario, true);
+                        return;
+                    }
+                }
+
+                if (urlParams.get('mode') === 'comparison') {
+                    currentMode = 'comparison';
+                }
+
+                var defaultLeft = (config.comparisonDefaults && config.comparisonDefaults.left) || {};
+                var initialPageId = urlParams.get('page') ||
+                    (currentMode === 'comparison' ? defaultLeft.pageId : null) ||
+                    config.defaultPage ||
+                    defaultLeft.pageId ||
+                    config.pages[0].id;
+                var initialPage = getPageById(initialPageId);
+                var initialDevice = urlParams.get('device') ||
+                    (currentMode === 'comparison' ? defaultLeft.device : null) ||
+                    config.defaultDevice ||
+                    devicesList[0].id;
+                if (!devicesMap[initialDevice]) initialDevice = devicesList[0].id;
+
+                var urlOverrides = {};
+                var mergedDefs = getMergedParamDefs(initialPage);
+                Object.keys(mergedDefs).forEach(function (k) {
+                    if (urlParams.has(k)) urlOverrides[k] = urlParams.get(k);
+                });
+
+                viewports.left = {
+                    device: initialDevice,
+                    pageId: initialPage.id,
+                    params: sanitizeParamsForPage(initialPage, Object.assign({}, currentMode === 'comparison' ? (defaultLeft.params || {}) : {}, urlOverrides))
+                };
+
+                var defaultRight = (config.comparisonDefaults && config.comparisonDefaults.right) || {};
+                var rightPage = getPageById(defaultRight.pageId || (config.pages[1] || config.pages[0]).id);
+                var rightDevice = defaultRight.device || (devicesList[1] || devicesList[0]).id;
+                if (!devicesMap[rightDevice]) rightDevice = devicesList[0].id;
+
+                viewports.right = {
+                    device: rightDevice,
+                    pageId: rightPage.id,
+                    params: sanitizeParamsForPage(rightPage, defaultRight.params || {})
+                };
+            }
+
+            function buildTargetUrl(viewportState, includeDevice) {
+                var page = getPageById(viewportState.pageId);
+                var dev = getDeviceById(viewportState.device);
+                var search = new URLSearchParams();
+                if (includeDevice) {
+                    search.set('dev_device', dev.id);
+                    search.set('dev_ua', dev.ua || 'MacIntel');
+                }
+                var params = viewportState.params || {};
+                Object.keys(params).forEach(function (k) {
+                    if (params[k] !== undefined && params[k] !== null && params[k] !== '') {
+                        search.set(k, params[k]);
+                    }
+                });
+                var qs = search.toString();
+                return page.file + (qs ? '?' + qs : '');
+            }
+
+            function syncWorkbenchUrl() {
+                var state = viewports.left;
+                var search = new URLSearchParams();
+                if (activeScenarioId) {
+                    search.set('scenario', activeScenarioId);
+                }
+                search.set('page', state.pageId);
+                search.set('device', state.device);
+                if (currentMode === 'comparison') {
+                    search.set('mode', 'comparison');
+                }
+                Object.keys(state.params || {}).forEach(function (k) {
+                    search.set(k, state.params[k]);
+                });
+                var nextUrl = window.location.pathname + '?' + search.toString() + window.location.hash;
+                try {
+                    window.history.replaceState(null, '', nextUrl);
+                } catch (err) {
+                    // Ignore
+                }
+            }
+
+            function renderBrandHeader() {
+                var iconEl = document.getElementById('brandIcon');
+                var nameEl = document.getElementById('brandName');
+                var subEl = document.getElementById('brandSubtitle');
+                if (iconEl) iconEl.className = (config.icon || 'fas fa-layer-group') + ' text-white text-sm';
+                if (nameEl) nameEl.textContent = config.name || 'Prototype';
+                if (subEl) subEl.textContent = config.subtitle || 'Developer Preview';
+            }
+
+            function renderDevicesList(side) {
+                var sectionId = side === 'single' ? 'singleDeviceSection' : (side === 'left' ? 'leftDeviceSection' : 'rightDeviceSection');
+                var section = document.getElementById(sectionId);
+                if (section) {
+                    section.classList.toggle('hidden', devicesList.length <= 1);
+                }
+
+                var containerId = side === 'single' ? 'singleDevicesList' : (side === 'left' ? 'leftDevicesList' : 'rightDevicesList');
+                var container = document.getElementById(containerId);
+                if (!container || devicesList.length <= 1) return;
+
+                var activeId = side === 'right' ? viewports.right.device : viewports.left.device;
+                var isCompact = side !== 'single';
+                var btnClass = side === 'single' ? 'device-btn' : (side === 'left' ? 'device-btn-left' : 'device-btn-right');
+
+                container.innerHTML = '';
+                devicesList.forEach(function (dev) {
+                    var btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.dataset.device = dev.id;
+                    btn.className = btnClass + (isCompact ? ' w-full text-left px-2 py-1 rounded text-[11px] transition-colors' : ' w-full text-left px-3 py-1.5 rounded-md text-xs transition-colors');
+                    var label = isCompact ? dev.shortName : dev.name;
+                    var dimHint = isCompact ? '' : '<span class="text-[10px] opacity-65 ml-auto font-mono">' + dev.width + '×' + dev.height + '</span>';
+                    btn.innerHTML = '<div class="flex items-center justify-between gap-1"><span class="truncate"><i class="' + escapeHtml(dev.icon) + ' mr-1.5 w-3.5 text-center"></i>' + escapeHtml(label) + '</span>' + dimHint + '</div>';
+                    btn.addEventListener('click', function () {
+                        clearActiveScenario();
+                        setDevice(dev.id, side);
+                    });
+                    container.appendChild(btn);
+                });
+
+                updateDeviceButtons(side, activeId);
+            }
+
+            function renderScenariosPanel() {
+                var section = document.getElementById('scenariosSection');
+                if (!section) return;
+                if (scenariosList.length === 0) {
+                    section.classList.add('hidden');
+                    return;
+                }
+                section.classList.remove('hidden');
+
+                var selectEl = document.getElementById('scenarioSelect');
+                selectEl.innerHTML = '';
+
+                var customOpt = document.createElement('option');
+                customOpt.value = '';
+                customOpt.textContent = '— 手动自由调试 (Custom) —';
+                selectEl.appendChild(customOpt);
+
+                scenariosList.forEach(function (sc, idx) {
+                    var opt = document.createElement('option');
+                    opt.value = sc.id;
+                    opt.textContent = (idx + 1) + '. ' + (sc.title || sc.id);
+                    if (sc.id === activeScenarioId) opt.selected = true;
+                    selectEl.appendChild(opt);
+                });
+
+                if (!activeScenarioId) {
+                    customOpt.selected = true;
+                }
+
+                selectEl.onchange = function () {
+                    if (selectEl.value) {
+                        applyScenario(selectEl.value);
+                    } else {
+                        clearActiveScenario();
+                    }
+                };
+
+                updateScenarioHeaderMeta();
+            }
+
+            function updateScenarioHeaderMeta() {
+                var counter = document.getElementById('scenarioCounter');
+                var descEl = document.getElementById('scenarioDesc');
+                var selectEl = document.getElementById('scenarioSelect');
+                if (!counter || !selectEl) return;
+
+                var idx = scenariosList.findIndex(function (s) { return s.id === activeScenarioId; });
+                if (idx >= 0) {
+                    selectEl.value = activeScenarioId;
+                    counter.textContent = (idx + 1) + ' / ' + scenariosList.length;
+                    var sc = scenariosList[idx];
+                    if (sc.description) {
+                        descEl.textContent = sc.description;
+                        descEl.classList.remove('hidden');
+                    } else {
+                        descEl.classList.add('hidden');
+                    }
+                } else {
+                    selectEl.value = '';
+                    counter.textContent = 'Custom';
+                    descEl.classList.add('hidden');
+                }
+            }
+
+            function clearActiveScenario() {
+                if (!activeScenarioId) return;
+                activeScenarioId = null;
+                updateScenarioHeaderMeta();
+                syncWorkbenchUrl();
+            }
+
+            function applyScenarioObject(sc, isInitial) {
+                activeScenarioId = sc.id;
+                if (sc.mode === 'comparison' && sc.comparison) {
+                    currentMode = 'comparison';
+                    var l = sc.comparison.left || {};
+                    var r = sc.comparison.right || {};
+                    var lPage = getPageById(l.pageId || config.pages[0].id);
+                    var rPage = getPageById(r.pageId || config.pages[0].id);
+                    viewports.left = {
+                        device: devicesMap[l.device] ? l.device : devicesList[0].id,
+                        pageId: lPage.id,
+                        params: sanitizeParamsForPage(lPage, l.params || {})
+                    };
+                    viewports.right = {
+                        device: devicesMap[r.device] ? r.device : devicesList[0].id,
+                        pageId: rPage.id,
+                        params: sanitizeParamsForPage(rPage, r.params || {})
+                    };
+                } else {
+                    currentMode = sc.mode === 'comparison' ? 'comparison' : 'single';
+                    var targetPage = getPageById(sc.pageId || config.pages[0].id);
+                    var targetDevice = devicesMap[sc.device] ? sc.device : devicesList[0].id;
+                    viewports.left = {
+                        device: targetDevice,
+                        pageId: targetPage.id,
+                        params: sanitizeParamsForPage(targetPage, sc.params || {})
+                    };
+                }
+
+                if (!isInitial) {
+                    updateScenarioHeaderMeta();
+                    renderPagesList('single');
+                    renderPagesList('left');
+                    renderPagesList('right');
+                    renderParamsPanel('single');
+                    renderParamsPanel('left');
+                    renderParamsPanel('right');
+                    updateDeviceStatus(viewports.left.device);
+                    updateDeviceButtons('single', viewports.left.device);
+                    updateDeviceButtons('left', viewports.left.device);
+                    updateDeviceButtons('right', viewports.right.device);
+                    loadPageNotes(getPageById(viewports.left.pageId).file);
+
+                    if (currentMode === 'comparison') {
+                        document.getElementById('devGrid').classList.add('comparison-mode');
+                        document.getElementById('iframeContainer2').classList.remove('hidden');
+                        updateModeButtons();
+                        applyDeviceConfig('iframeContainer1', viewports.left.device);
+                        applyDeviceConfig('iframeContainer2', viewports.right.device);
+                        loadIframeForSlot(1, viewports.left);
+                        loadIframeForSlot(2, viewports.right);
+                    } else {
+                        document.getElementById('devGrid').classList.remove('comparison-mode');
+                        document.getElementById('iframeContainer2').classList.add('hidden');
+                        updateModeButtons();
+                        applyDeviceConfig('iframeContainer1', viewports.left.device);
+                        loadIframeForSlot(1, viewports.left);
+                    }
+                    syncWorkbenchUrl();
+                    updateTimestamp();
+                }
+            }
+
+            function applyScenario(scenarioId) {
+                var sc = scenariosList.find(function (s) { return s.id === scenarioId; });
+                if (sc) applyScenarioObject(sc, false);
+            }
+
+            function stepScenario(delta) {
+                if (scenariosList.length === 0) return;
+                var idx = scenariosList.findIndex(function (s) { return s.id === activeScenarioId; });
+                var nextIdx;
+                if (idx < 0) {
+                    nextIdx = delta > 0 ? 0 : scenariosList.length - 1;
+                } else {
+                    nextIdx = (idx + delta + scenariosList.length) % scenariosList.length;
+                }
+                applyScenarioObject(scenariosList[nextIdx], false);
+            }
+
+            function buildPageRowElement(page, side, activePageId) {
+                var isCompact = side !== 'single';
+                var tabClass = side === 'single' ? 'page-tab' : (side === 'left' ? 'page-tab-left' : 'page-tab-right');
+                var isActive = page.id === activePageId;
+
+                var div = document.createElement('div');
+                div.className = tabClass + (isActive ? ' active' : '') +
+                    (isCompact ? ' px-2 py-1.5 text-[11px]' : ' px-3 py-2 text-xs') +
+                    ' rounded-md cursor-pointer hover:bg-gray-800 transition-colors';
+                div.dataset.pageId = page.id;
+
+                var badgeHtml = '';
+                if (page.badge) {
+                    var badgeColor = page.badgeColor || 'bg-emerald-500';
+                    badgeHtml = isCompact
+                        ? '<span class="w-1.5 h-1.5 rounded-full ' + badgeColor + ' inline-block flex-shrink-0"></span>'
+                        : '<span class="text-[10px] ' + badgeColor + ' text-white px-1.5 py-0.5 rounded font-medium flex-shrink-0">' + escapeHtml(page.badge) + '</span>';
+                }
+
+                var label = isCompact ? (page.shortTitle || page.title) : page.title;
+                div.innerHTML =
+                    '<div class="flex items-center justify-between gap-1.5">' +
+                        '<div class="truncate"><i class="' + escapeHtml(page.icon || 'fas fa-file-alt') + ' mr-1.5 opacity-80"></i>' + escapeHtml(label) + '</div>' +
+                        badgeHtml +
+                    '</div>';
+
+                div.addEventListener('click', function () {
+                    clearActiveScenario();
+                    selectPage(page.id, side);
+                });
+                return div;
+            }
+
+            function renderPagesList(side) {
+                var containerId = side === 'single' ? 'singlePagesList' : (side === 'left' ? 'leftPagesList' : 'rightPagesList');
+                var container = document.getElementById(containerId);
+                if (!container) return;
+
+                var activePageId = side === 'right' ? viewports.right.pageId : viewports.left.pageId;
+                var query = side === 'single' ? pageSearchQuery.trim().toLowerCase() : '';
+
+                var filtered = config.pages.filter(function (p) {
+                    if (!query) return true;
+                    return (p.title && p.title.toLowerCase().indexOf(query) !== -1) ||
+                           (p.shortTitle && p.shortTitle.toLowerCase().indexOf(query) !== -1) ||
+                           (p.group && p.group.toLowerCase().indexOf(query) !== -1) ||
+                           (p.file && p.file.toLowerCase().indexOf(query) !== -1) ||
+                           (p.id && p.id.toLowerCase().indexOf(query) !== -1);
+                });
+
+                if (side === 'single') {
+                    var countEl = document.getElementById('singlePagesCount');
+                    if (countEl) {
+                        countEl.textContent = filtered.length === config.pages.length
+                            ? config.pages.length + ' pages'
+                            : filtered.length + '/' + config.pages.length;
+                    }
+                    var searchWrap = document.getElementById('pageSearchWrap');
+                    if (searchWrap) {
+                        searchWrap.classList.toggle('hidden', config.pages.length <= 3);
+                    }
+                }
+
+                container.innerHTML = '';
+                if (filtered.length === 0) {
+                    container.innerHTML = '<div class="text-[11px] text-gray-500 py-2 text-center">No matching pages</div>';
+                    return;
+                }
+
+                var hasGroups = filtered.some(function (p) { return Boolean(p.group); });
+                if (!hasGroups || side !== 'single') {
+                    filtered.forEach(function (page) {
+                        container.appendChild(buildPageRowElement(page, side, activePageId));
+                    });
+                    return;
+                }
+
+                var groupOrder = [];
+                var groupsMap = {};
+                filtered.forEach(function (page) {
+                    var gName = page.group || 'Other';
+                    if (!groupsMap[gName]) {
+                        groupsMap[gName] = [];
+                        groupOrder.push(gName);
+                    }
+                    groupsMap[gName].push(page);
+                });
+
+                groupOrder.forEach(function (gName) {
+                    var pagesInGroup = groupsMap[gName];
+                    var isCollapsed = !query && Boolean(collapsedGroups[gName]);
+
+                    var groupWrap = document.createElement('div');
+                    groupWrap.className = 'border border-gray-800/90 rounded-lg overflow-hidden bg-gray-950/30';
+
+                    var headerBtn = document.createElement('button');
+                    headerBtn.type = 'button';
+                    headerBtn.className = 'w-full px-2.5 py-1.5 flex items-center justify-between text-[11px] font-semibold text-gray-300 bg-gray-800/50 hover:bg-gray-800 transition-colors';
+                    headerBtn.innerHTML =
+                        '<span class="truncate"><i class="fas ' + (isCollapsed ? 'fa-chevron-right' : 'fa-chevron-down') + ' mr-1.5 text-[9px] text-gray-400"></i>' + escapeHtml(gName) + '</span>' +
+                        '<span class="text-[10px] text-gray-400 font-mono ml-2">' + pagesInGroup.length + '</span>';
+
+                    headerBtn.addEventListener('click', function () {
+                        collapsedGroups[gName] = !collapsedGroups[gName];
+                        renderPagesList('single');
+                    });
+
+                    var bodyEl = document.createElement('div');
+                    bodyEl.className = 'p-1 space-y-1' + (isCollapsed ? ' hidden' : '');
+                    pagesInGroup.forEach(function (page) {
+                        bodyEl.appendChild(buildPageRowElement(page, side, activePageId));
+                    });
+
+                    groupWrap.appendChild(headerBtn);
+                    groupWrap.appendChild(bodyEl);
+                    container.appendChild(groupWrap);
+                });
+            }
+
+            function renderParamsPanel(side) {
+                var vpKey = side === 'right' ? 'right' : 'left';
+                var vp = viewports[vpKey];
+                var page = getPageById(vp.pageId);
+                var defs = getMergedParamDefs(page);
+                var keys = Object.keys(defs);
+
+                var containerId = side === 'single' ? 'singleParamsContainer' : (side === 'left' ? 'leftParamsContainer' : 'rightParamsContainer');
+                var containerEl = document.getElementById(containerId);
+                if (!containerEl) return;
+
+                if (keys.length === 0) {
+                    containerEl.innerHTML = '<div class="text-[11px] text-gray-500 italic">No configurable parameters</div>';
+                    if (side === 'single') updateQueryPreview();
+                    return;
+                }
+
+                containerEl.innerHTML = '';
+                var isRight = vpKey === 'right';
+
+                keys.forEach(function (key) {
+                    var def = defs[key];
+                    var currentVal = vp.params[key] !== undefined ? String(vp.params[key]) : String(def.default || '');
+
+                    var fieldWrap = document.createElement('div');
+                    var labelEl = document.createElement('div');
+                    labelEl.className = 'text-[11px] text-gray-300 mb-1 flex items-center justify-between';
+                    labelEl.innerHTML = '<span class="truncate">' + escapeHtml(def.label || key) + '</span>';
+                    fieldWrap.appendChild(labelEl);
+
+                    var options = Array.isArray(def.options) ? def.options : [];
+                    var type = def.type || 'segmented';
+
+                    if (type === 'select' && options.length > 0) {
+                        var selectEl = document.createElement('select');
+                        selectEl.className = 'param-select';
+                        options.forEach(function (opt) {
+                            var optEl = document.createElement('option');
+                            optEl.value = opt.value;
+                            optEl.textContent = opt.label;
+                            if (String(opt.value) === currentVal) optEl.selected = true;
+                            selectEl.appendChild(optEl);
+                        });
+                        selectEl.addEventListener('change', function () {
+                            clearActiveScenario();
+                            updateParam(key, selectEl.value, side);
+                        });
+                        fieldWrap.appendChild(selectEl);
+                    } else if (type === 'toggle') {
+                        var onVal = options[1] ? String(options[1].value) : 'true';
+                        var offVal = options[0] ? String(options[0].value) : 'false';
+                        var isOn = currentVal === onVal;
+                        var toggleBtn = document.createElement('button');
+                        toggleBtn.type = 'button';
+                        toggleBtn.className = 'param-toggle-btn' + (isOn ? ' is-on' : '') + (isRight ? ' right-active' : '');
+                        var stateText = isOn ? (options[1] ? options[1].label : 'On') : (options[0] ? options[0].label : 'Off');
+                        toggleBtn.innerHTML = '<span class="truncate">' + escapeHtml(stateText) + '</span><span class="param-toggle-pill"></span>';
+                        toggleBtn.addEventListener('click', function () {
+                            clearActiveScenario();
+                            updateParam(key, isOn ? offVal : onVal, side);
+                        });
+                        fieldWrap.appendChild(toggleBtn);
+                    } else {
+                        var groupEl = document.createElement('div');
+                        groupEl.className = 'param-seg-group';
+                        options.forEach(function (opt) {
+                            var btn = document.createElement('button');
+                            btn.type = 'button';
+                            var active = String(opt.value) === currentVal;
+                            btn.className = 'param-seg-btn' + (active ? ' active' : '') + (isRight ? ' right-active' : '');
+                            btn.textContent = opt.label;
+                            btn.title = opt.label;
+                            btn.addEventListener('click', function () {
+                                clearActiveScenario();
+                                updateParam(key, opt.value, side);
+                            });
+                            groupEl.appendChild(btn);
+                        });
+                        fieldWrap.appendChild(groupEl);
+                    }
+
+                    containerEl.appendChild(fieldWrap);
+                });
+
+                if (side === 'single') updateQueryPreview();
+            }
+
+            function updateQueryPreview() {
+                var el = document.getElementById('singleQueryPreview');
+                if (!el) return;
+                var params = viewports.left.params || {};
+                var search = new URLSearchParams();
+                Object.keys(params).forEach(function (k) {
+                    if (params[k] !== undefined && params[k] !== '') search.set(k, params[k]);
+                });
+                var qs = search.toString();
+                var page = getPageById(viewports.left.pageId);
+                el.textContent = page.file + (qs ? '?' + qs : '');
+            }
+
+            function updateParam(key, value, side) {
+                var vpKey = side === 'right' ? 'right' : 'left';
+                var slot = vpKey === 'right' ? 2 : 1;
+                viewports[vpKey].params[key] = String(value);
+
+                if (vpKey === 'left') {
+                    renderParamsPanel('single');
+                    renderParamsPanel('left');
+                    syncWorkbenchUrl();
+                } else {
+                    renderParamsPanel('right');
+                }
+
+                pushParamsToIframe(slot, viewports[vpKey]);
+                updateTimestamp();
+            }
+
+            function resetParams(side) {
+                clearActiveScenario();
+                var vpKey = side === 'right' ? 'right' : 'left';
+                var slot = vpKey === 'right' ? 2 : 1;
+                var page = getPageById(viewports[vpKey].pageId);
+                viewports[vpKey].params = getDefaultParamsForPage(page);
+
+                if (vpKey === 'left') {
+                    renderParamsPanel('single');
+                    renderParamsPanel('left');
+                    syncWorkbenchUrl();
+                } else {
+                    renderParamsPanel('right');
+                }
+
+                pushParamsToIframe(slot, viewports[vpKey]);
+                updateTimestamp();
+            }
+
+            function pushParamsToIframe(slot, vp) {
+                var iframe = document.getElementById('previewIframe' + slot);
+                if (!iframe) return;
+                var dev = getDeviceById(vp.device);
+
+                if (bridgeReady[slot] && iframe.contentWindow) {
+                    var payload = Object.assign({}, vp.params, {
+                        dev_device: dev.id,
+                        dev_ua: dev.ua || 'MacIntel'
+                    });
+                    iframe.contentWindow.postMessage({
+                        type: 'DEV_PARAMS_UPDATE',
+                        params: payload,
+                        replace: true
+                    }, '*');
+                } else {
+                    loadIframeForSlot(slot, vp);
+                }
+            }
+
+            function loadIframeForSlot(slot, vp) {
+                var iframe = document.getElementById('previewIframe' + slot);
+                if (!iframe) return;
+                bridgeReady[slot] = false;
+                iframe.src = buildTargetUrl(vp, true);
+                applyIframeScaling(iframe, getDeviceById(vp.device), currentMode === 'comparison');
+            }
+
+            function selectPage(pageId, side) {
+                var vpKey = side === 'right' ? 'right' : 'left';
+                var slot = vpKey === 'right' ? 2 : 1;
+                var page = getPageById(pageId);
+
+                var prevParams = viewports[vpKey].params || {};
+                var globalOverrides = {};
+                if (config.globalParams) {
+                    Object.keys(config.globalParams).forEach(function (gk) {
+                        if (prevParams[gk] !== undefined) globalOverrides[gk] = prevParams[gk];
+                    });
+                }
+
+                viewports[vpKey].pageId = page.id;
+                viewports[vpKey].params = sanitizeParamsForPage(page, globalOverrides);
+
+                if (vpKey === 'left') {
+                    renderPagesList('single');
+                    renderPagesList('left');
+                    renderParamsPanel('single');
+                    renderParamsPanel('left');
+                    loadPageNotes(page.file);
+                    syncWorkbenchUrl();
+                } else {
+                    renderPagesList('right');
+                    renderParamsPanel('right');
+                }
+
+                loadIframeForSlot(slot, viewports[vpKey]);
+                updateTimestamp();
+            }
+
+            function updateDeviceButtons(side, deviceId) {
+                var selector = side === 'single' ? '.device-btn' : (side === 'left' ? '.device-btn-left' : '.device-btn-right');
+                var activeBg = side === 'right' ? 'bg-secondary' : 'bg-primary';
+                var inactiveBg = side === 'single' ? 'bg-gray-800' : 'bg-gray-700';
+                var hoverBg = side === 'single' ? 'hover:bg-gray-700' : 'hover:bg-gray-600';
+
+                document.querySelectorAll(selector).forEach(function (btn) {
+                    var isTarget = btn.dataset.device === deviceId;
+                    btn.classList.remove('bg-primary', 'bg-secondary', 'text-white', 'bg-gray-800', 'bg-gray-700', 'hover:bg-gray-700', 'hover:bg-gray-600', 'text-gray-200');
+                    if (isTarget) {
+                        btn.classList.add(activeBg, 'text-white');
+                    } else {
+                        btn.classList.add(inactiveBg, hoverBg);
+                        if (side === 'single') btn.classList.add('text-gray-200');
+                    }
+                });
+            }
+
+            function updateDeviceStatus(deviceId) {
+                var statusElement = document.getElementById('deviceSimStatus');
+                var dev = getDeviceById(deviceId);
+                if (statusElement && dev) {
+                    statusElement.innerHTML = '<i class="' + escapeHtml(dev.icon) + ' mr-1"></i>' + escapeHtml(dev.name) + ' (' + dev.width + '×' + dev.height + ' · ' + escapeHtml(dev.ua) + ')';
+                }
+            }
+
+            function getShellInsets(shell) {
+                if (shell === 'ios') return { top: 94, bottom: 83 };
+                if (shell === 'ipad') return { top: 24, bottom: 0 };
+                if (shell === 'macos') return { top: 28, bottom: 0 };
+                if (shell === 'window') return { top: 36, bottom: 0 };
+                return { top: 0, bottom: 0 };
+            }
+
+            function applyIframeScaling(iframe, dev, isComparison) {
+                if (!iframe || !dev) return;
+                var insets = getShellInsets(dev.shell);
+                if (isComparison) {
+                    var scale = dev.compareWidth / dev.width;
+                    var pct = (100 / scale).toFixed(4) + '%';
+                    iframe.style.transform = 'scale(' + scale + ')';
+                    iframe.style.width = pct;
+                    iframe.style.height = pct;
+                    iframe.style.paddingTop = insets.top + 'px';
+                    iframe.style.paddingBottom = insets.bottom + 'px';
+                } else {
+                    iframe.style.transform = '';
+                    iframe.style.width = '100%';
+                    iframe.style.height = '100%';
+                    iframe.style.paddingTop = insets.top + 'px';
+                    iframe.style.paddingBottom = insets.bottom + 'px';
+                }
+            }
+
+            function applyOverlayScaling(overlay, dev, isComparison) {
+                if (!overlay || !dev) return;
+                if (isComparison) {
+                    var scale = dev.compareWidth / dev.width;
+                    var pct = (100 / scale).toFixed(4) + '%';
+                    overlay.style.transform = 'scale(' + scale + ')';
+                    overlay.style.width = pct;
+                    overlay.style.height = pct;
+                } else {
+                    overlay.style.transform = '';
+                    overlay.style.width = '';
+                    overlay.style.height = '';
+                }
+            }
+
+            function setDevice(deviceId, side, skipReload) {
+                var dev = getDeviceById(deviceId);
+                var vpKey = side === 'right' ? 'right' : 'left';
+                var slot = vpKey === 'right' ? 2 : 1;
+                viewports[vpKey].device = dev.id;
+
+                if (vpKey === 'left') {
+                    updateDeviceStatus(dev.id);
+                    updateDeviceButtons('single', dev.id);
+                    updateDeviceButtons('left', dev.id);
+                    syncWorkbenchUrl();
+                } else {
+                    updateDeviceButtons('right', dev.id);
+                }
+
+                applyDeviceConfig('iframeContainer' + slot, dev.id);
+                if (!skipReload) {
+                    pushParamsToIframe(slot, viewports[vpKey]);
+                }
+                updateTimestamp();
+            }
+
+            function applyDeviceConfig(containerId, deviceId) {
+                var container = document.getElementById(containerId);
+                if (!container) return;
+                var frame = container.querySelector('.device-frame');
+                var screen = container.querySelector('.device-screen');
+                var iframe = screen.querySelector('iframe');
+                var dev = getDeviceById(deviceId);
+                var isComparison = document.getElementById('devGrid').classList.contains('comparison-mode');
+                var slot = containerId === 'iframeContainer2' ? 2 : 1;
+
+                var existingOverlay = screen.querySelector('.device-ui-overlay');
+                if (existingOverlay) existingOverlay.remove();
+
+                screen.style.transform = '';
+
+                if (dev.fullWidthInSingle && !isComparison) {
+                    screen.style.width = '100%';
+                    screen.style.height = '100%';
+                    screen.style.maxWidth = 'none';
+                    screen.style.maxHeight = 'none';
+                    screen.style.margin = '0';
+                    frame.style.justifyContent = 'stretch';
+                    frame.style.alignItems = 'stretch';
+                    frame.style.background = '#f3f4f6';
+                    frame.style.padding = '20px';
+                    frame.style.boxShadow = 'none';
+                } else {
+                    var targetW = (isComparison ? dev.compareWidth : dev.width) + 'px';
+                    var targetH = (isComparison ? dev.compareHeight : dev.height) + 'px';
+                    screen.style.width = targetW;
+                    screen.style.height = targetH;
+                    screen.style.maxWidth = targetW;
+                    screen.style.maxHeight = targetH;
+                    screen.style.margin = 'auto';
+                    frame.style.justifyContent = 'flex-start';
+                    frame.style.alignItems = 'flex-start';
+                    frame.style.background = dev.background;
+                    frame.style.padding = isComparison ? dev.comparePadding : dev.padding;
+                    frame.style.boxShadow = '0 20px 45px -10px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.1)';
+                }
+
+                screen.style.borderRadius = dev.borderRadius;
+                applyIframeScaling(iframe, dev, isComparison);
+
+                var overlay = null;
+                if (dev.shell === 'ios') {
+                    overlay = createIOSOverlay(slot);
+                } else if (dev.shell === 'ipad') {
+                    overlay = createIPadOverlay();
+                } else if (dev.shell === 'macos') {
+                    overlay = createMacOSOverlay();
+                } else if (dev.shell === 'window') {
+                    overlay = createDesktopWindowOverlay();
+                }
+
+                if (overlay) {
+                    applyOverlayScaling(overlay, dev, isComparison);
+                    screen.appendChild(overlay);
+                }
+
+                if (currentZoom !== 100) {
+                    applyZoom();
+                }
+            }
+
+            function createIOSOverlay(slot) {
+                var overlay = document.createElement('div');
+                overlay.className = 'device-ui-overlay';
+
+                var statusBar = document.createElement('div');
+                statusBar.className = 'ios-status-bar';
+                var currentTime = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: false });
+
+                statusBar.innerHTML =
+                    '<div class="status-left"><span>' + currentTime + '</span></div>' +
+                    '<div class="status-right" style="display: flex; align-items: center; gap: 4px;">' +
+                        '<i class="fas fa-signal" style="font-size: 12px;"></i>' +
+                        '<i class="fas fa-wifi" style="font-size: 12px;"></i>' +
+                        '<span style="font-size: 12px;">100%</span>' +
+                        '<i class="fas fa-battery-full" style="font-size: 14px;"></i>' +
+                    '</div>';
+
+                var addressBar = document.createElement('div');
+                addressBar.className = 'ios-safari-addressbar';
+                addressBar.innerHTML =
+                    '<div class="safari-address-field">' + escapeHtml(config.domain || 'prototype.local') + '</div>' +
+                    '<button class="safari-reload-btn" title="Reload"><i class="fas fa-redo"></i></button>';
+
+                addressBar.querySelector('.safari-reload-btn').addEventListener('click', function () {
+                    var iframe = document.getElementById('previewIframe' + slot);
+                    if (iframe) {
+                        bridgeReady[slot] = false;
+                        iframe.src = buildTargetUrl(slot === 2 ? viewports.right : viewports.left, true);
+                    }
+                });
+
+                var safariToolbar = document.createElement('div');
+                safariToolbar.className = 'ios-safari-toolbar';
+                safariToolbar.innerHTML =
+                    '<div class="safari-tool-item disabled"><i class="fas fa-chevron-left"></i></div>' +
+                    '<div class="safari-tool-item"><i class="fas fa-chevron-right"></i></div>' +
+                    '<div class="safari-tool-item"><i class="fas fa-share"></i></div>' +
+                    '<div class="safari-tool-item"><i class="fas fa-book"></i></div>' +
+                    '<div class="safari-tool-item"><div class="tab-count">1</div></div>';
+
+                overlay.appendChild(statusBar);
+                overlay.appendChild(addressBar);
+                overlay.appendChild(safariToolbar);
+                return overlay;
+            }
+
+            function createIPadOverlay() {
+                var overlay = document.createElement('div');
+                overlay.className = 'device-ui-overlay';
+                var statusBar = document.createElement('div');
+                statusBar.className = 'ipad-status-bar';
+                var currentTime = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: false });
+
+                statusBar.innerHTML =
+                    '<div class="status-left"><span>' + currentTime + '</span></div>' +
+                    '<div class="status-right" style="display: flex; align-items: center; gap: 6px;">' +
+                        '<i class="fas fa-signal" style="font-size: 11px;"></i>' +
+                        '<i class="fas fa-wifi" style="font-size: 11px;"></i>' +
+                        '<span style="font-size: 11px;">100%</span>' +
+                        '<i class="fas fa-battery-full" style="font-size: 13px;"></i>' +
+                    '</div>';
+                overlay.appendChild(statusBar);
+                return overlay;
+            }
+
+            function createMacOSOverlay() {
+                var overlay = document.createElement('div');
+                overlay.className = 'device-ui-overlay';
+                var menuBar = document.createElement('div');
+                menuBar.className = 'macos-menu-bar';
+                var currentTime = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
+                var currentDate = new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+                var appTitle = escapeHtml(config.appName || config.name || 'App');
+
+                menuBar.innerHTML =
+                    '<div class="macos-menu-left">' +
+                        '<div class="macos-traffic-lights">' +
+                            '<div class="macos-traffic-light red"></div>' +
+                            '<div class="macos-traffic-light yellow"></div>' +
+                            '<div class="macos-traffic-light green"></div>' +
+                        '</div>' +
+                        '<span style="font-weight: 600;">' + appTitle + '</span>' +
+                        '<span>File</span><span>Edit</span><span>View</span><span>Window</span><span>Help</span>' +
+                    '</div>' +
+                    '<div class="macos-menu-right">' +
+                        '<i class="fas fa-wifi" style="font-size: 11px;"></i>' +
+                        '<i class="fas fa-battery-full" style="font-size: 12px;"></i>' +
+                        '<span style="font-size: 13px;">' + currentDate + ' ' + currentTime + '</span>' +
+                    '</div>';
+                overlay.appendChild(menuBar);
+                return overlay;
+            }
+
+            function createDesktopWindowOverlay() {
+                var overlay = document.createElement('div');
+                overlay.className = 'device-ui-overlay';
+                var bar = document.createElement('div');
+                bar.className = 'desktop-window-bar';
+                var appTitle = escapeHtml(config.appName || config.name || 'Desktop App');
+                bar.innerHTML =
+                    '<div class="macos-traffic-lights">' +
+                        '<div class="macos-traffic-light red"></div>' +
+                        '<div class="macos-traffic-light yellow"></div>' +
+                        '<div class="macos-traffic-light green"></div>' +
+                    '</div>' +
+                    '<span>' + appTitle + '</span>';
+                overlay.appendChild(bar);
+                return overlay;
+            }
+
+            function updateModeButtons() {
+                var singleBtn = document.getElementById('btnSingleView');
+                var compBtn = document.getElementById('btnComparisonView');
+                if (currentMode === 'comparison') {
+                    compBtn.classList.add('bg-primary', 'text-white');
+                    compBtn.classList.remove('hover:bg-gray-700', 'text-gray-300');
+                    singleBtn.classList.remove('bg-primary', 'text-white');
+                    singleBtn.classList.add('hover:bg-gray-700', 'text-gray-300');
+                } else {
+                    singleBtn.classList.add('bg-primary', 'text-white');
+                    singleBtn.classList.remove('hover:bg-gray-700', 'text-gray-300');
+                    compBtn.classList.remove('bg-primary', 'text-white');
+                    compBtn.classList.add('hover:bg-gray-700', 'text-gray-300');
+                }
+            }
+
+            function setSingleView() {
+                currentMode = 'single';
+                document.getElementById('devGrid').classList.remove('comparison-mode');
+                document.getElementById('iframeContainer2').classList.add('hidden');
+                updateModeButtons();
+                applyDeviceConfig('iframeContainer1', viewports.left.device);
+                syncWorkbenchUrl();
+            }
+
+            function setComparisonView() {
+                currentMode = 'comparison';
+                document.getElementById('devGrid').classList.add('comparison-mode');
+                document.getElementById('iframeContainer2').classList.remove('hidden');
+                updateModeButtons();
+                applyDeviceConfig('iframeContainer1', viewports.left.device);
+                applyDeviceConfig('iframeContainer2', viewports.right.device);
+
+                var iframe2 = document.getElementById('previewIframe2');
+                if (iframe2 && (!iframe2.getAttribute('src') || iframe2.getAttribute('src') === 'about:blank')) {
+                    loadIframeForSlot(2, viewports.right);
+                }
+                syncWorkbenchUrl();
+            }
+
+            function syncLeftToRight() {
+                clearActiveScenario();
+                viewports.right = {
+                    device: viewports.left.device,
+                    pageId: viewports.left.pageId,
+                    params: Object.assign({}, viewports.left.params)
+                };
+                updateDeviceButtons('right', viewports.right.device);
+                renderPagesList('right');
+                renderParamsPanel('right');
+                applyDeviceConfig('iframeContainer2', viewports.right.device);
+                loadIframeForSlot(2, viewports.right);
+                updateTimestamp();
+            }
+
+            function zoomIn() {
+                currentZoom = Math.min(200, currentZoom + 10);
+                applyZoom();
+            }
+
+            function zoomOut() {
+                currentZoom = Math.max(50, currentZoom - 10);
+                applyZoom();
+            }
+
+            function applyZoom() {
+                var screen1 = document.querySelector('#iframeContainer1 .device-screen');
+                var screen2 = document.querySelector('#iframeContainer2 .device-screen');
+                var transformStyle = 'scale(' + (currentZoom / 100) + ')';
+                var origin = currentZoom > 100 ? 'top center' : 'center center';
+                if (screen1) {
+                    screen1.style.transformOrigin = origin;
+                    screen1.style.transform = transformStyle;
+                }
+                if (currentMode === 'comparison' && screen2) {
+                    screen2.style.transformOrigin = origin;
+                    screen2.style.transform = transformStyle;
+                }
+                document.getElementById('zoomLevel').textContent = currentZoom + '%';
+            }
+
+            function refreshIframe() {
+                var iframe1 = document.getElementById('previewIframe1');
+                var iframe2 = document.getElementById('previewIframe2');
+                if (iframe1) {
+                    bridgeReady[1] = false;
+                    iframe1.src = buildTargetUrl(viewports.left, true);
+                }
+                if (currentMode === 'comparison' && iframe2) {
+                    bridgeReady[2] = false;
+                    iframe2.src = buildTargetUrl(viewports.right, true);
+                }
+                updateTimestamp();
+            }
+
+            function copyShareUrl() {
+                syncWorkbenchUrl();
+                var url = window.location.href;
+                var btn = document.getElementById('btnCopyUrl');
+                var originalHtml = btn.innerHTML;
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(url).then(function () {
+                        btn.innerHTML = '<i class="fas fa-check text-emerald-400 block mb-0.5"></i>Copied';
+                        setTimeout(function () { btn.innerHTML = originalHtml; }, 1200);
+                    }).catch(function () {
+                        window.prompt('Copy preview link:', url);
+                    });
+                } else {
+                    window.prompt('Copy preview link:', url);
+                }
+            }
+
+            function toggleNotes() {
+                var panel = document.getElementById('notesPanel');
+                notesVisible = !notesVisible;
+                panel.classList.toggle('translate-y-full', !notesVisible);
+            }
+
+            function getNotesKey(file) {
+                var prefix = (config.id || 'proto') + '_notes_';
+                return prefix + (file || getPageById(viewports.left.pageId).file);
+            }
+
+            function loadPageNotes(file) {
+                var pageFile = file || getPageById(viewports.left.pageId).file;
+                var label = document.getElementById('notesPageLabel');
+                if (label) label.textContent = '(' + pageFile + ')';
+                document.getElementById('pageNotes').value = localStorage.getItem(getNotesKey(pageFile)) || '';
+            }
+
+            function saveNotes() {
+                var pageFile = getPageById(viewports.left.pageId).file;
+                localStorage.setItem(getNotesKey(pageFile), document.getElementById('pageNotes').value);
+                var btn = document.getElementById('btnSaveNotes');
+                var originalText = btn.innerHTML;
+                btn.innerHTML = '<i class="fas fa-check mr-1"></i>Saved!';
+                setTimeout(function () { btn.innerHTML = originalText; }, 1000);
+            }
+
+            function clearNotes() {
+                var pageFile = getPageById(viewports.left.pageId).file;
+                document.getElementById('pageNotes').value = '';
+                localStorage.removeItem(getNotesKey(pageFile));
+            }
+
+            function updateTimestamp() {
+                var el = document.getElementById('lastUpdated');
+                if (el) el.textContent = new Date().toLocaleTimeString();
+            }
+
+            function visitLiveSite() {
+                window.open(buildTargetUrl(viewports.left, false), '_blank');
+            }
+
+            function escapeHtml(str) {
+                return String(str)
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;');
+            }
+
+            // Listen to iframe bridge events
+            window.addEventListener('message', function (event) {
+                var data = event && event.data;
+                if (!data || typeof data !== 'object') return;
+                if (data.type !== 'DEV_BRIDGE_READY' && data.type !== 'DEV_STATE_SYNC') return;
+
+                var iframe1 = document.getElementById('previewIframe1');
+                var iframe2 = document.getElementById('previewIframe2');
+                var slot = null;
+                var vpKey = null;
+
+                if (iframe1 && event.source === iframe1.contentWindow) {
+                    slot = 1;
+                    vpKey = 'left';
+                } else if (iframe2 && event.source === iframe2.contentWindow) {
+                    slot = 2;
+                    vpKey = 'right';
+                }
+                if (!slot) return;
+
+                if (data.type === 'DEV_BRIDGE_READY') {
+                    bridgeReady[slot] = true;
+                    if (data.filename) {
+                        var navigatedPage = getPageByFile(data.filename);
+                        if (navigatedPage && navigatedPage.id !== viewports[vpKey].pageId) {
+                            viewports[vpKey].pageId = navigatedPage.id;
+                            viewports[vpKey].params = sanitizeParamsForPage(navigatedPage, data.params || {});
+                            if (vpKey === 'left') {
+                                renderPagesList('single');
+                                renderPagesList('left');
+                                loadPageNotes(navigatedPage.file);
+                            } else {
+                                renderPagesList('right');
+                            }
+                        }
+                    }
+                }
+
+                var incoming = data.params || {};
+                var currentPage = getPageById(viewports[vpKey].pageId);
+                var defs = getMergedParamDefs(currentPage);
+                var changed = false;
+
+                Object.keys(defs).forEach(function (k) {
+                    if (incoming[k] !== undefined && String(incoming[k]) !== String(viewports[vpKey].params[k])) {
+                        viewports[vpKey].params[k] = String(incoming[k]);
+                        changed = true;
+                    }
+                });
+
+                if (changed || data.type === 'DEV_BRIDGE_READY') {
+                    if (vpKey === 'left') {
+                        renderParamsPanel('single');
+                        renderParamsPanel('left');
+                        syncWorkbenchUrl();
+                    } else {
+                        renderParamsPanel('right');
+                    }
+                }
+            });
+
+            document.addEventListener('DOMContentLoaded', function () {
+                initStateFromConfigAndUrl();
+                renderBrandHeader();
+                renderScenariosPanel();
+                renderDevicesList('single');
+                renderDevicesList('left');
+                renderDevicesList('right');
+                renderPagesList('single');
+                renderPagesList('left');
+                renderPagesList('right');
+                renderParamsPanel('single');
+                renderParamsPanel('left');
+                renderParamsPanel('right');
+
+                var searchInput = document.getElementById('singlePageSearch');
+                if (searchInput) {
+                    searchInput.addEventListener('input', function () {
+                        pageSearchQuery = searchInput.value || '';
+                        renderPagesList('single');
+                    });
+                }
+
+                updateDeviceStatus(viewports.left.device);
+                loadPageNotes(getPageById(viewports.left.pageId).file);
+                updateTimestamp();
+
+                if (currentMode === 'comparison') {
+                    setComparisonView();
+                } else {
+                    setSingleView();
+                }
+
+                loadIframeForSlot(1, viewports.left);
+                if (currentMode === 'comparison') {
+                    loadIframeForSlot(2, viewports.right);
+                }
+            });
+
+            document.addEventListener('keydown', function (e) {
+                if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'n') {
+                    e.preventDefault();
+                    toggleNotes();
+                }
+            });
+
+            window.setSingleView = setSingleView;
+            window.setComparisonView = setComparisonView;
+            window.syncLeftToRight = syncLeftToRight;
+            window.setDevice = setDevice;
+            window.resetParams = resetParams;
+            window.stepScenario = stepScenario;
+            window.zoomIn = zoomIn;
+            window.zoomOut = zoomOut;
+            window.refreshIframe = refreshIframe;
+            window.copyShareUrl = copyShareUrl;
+            window.toggleNotes = toggleNotes;
+            window.saveNotes = saveNotes;
+            window.clearNotes = clearNotes;
+            window.visitLiveSite = visitLiveSite;
+        })();
+    </script>
+</body>
+</html>

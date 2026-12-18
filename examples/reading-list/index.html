@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Reading List</title>
+    <link rel="stylesheet" href="./wireframe.css">
+    <script src="./dev-bridge.js" defer></script>
+</head>
+<body>
+    <header class="ehd between">
+        <strong>Reading List</strong>
+        <mark data-wf-when="state=!empty">1 saved</mark>
+        <mark data-wf-when="state=empty" hidden>0 saved</mark>
+    </header>
+    <main class="col gap16" style="max-width: 520px; margin: auto; padding: 24px">
+        <h1>My shelf</h1>
+        <article data-wf-when="state=!empty" data-featured class="col gap12"
+                 data-mark-title="Last book" data-mark="Removing the last book reveals an undo action in the empty shelf.">
+            <div class="row gap12">
+                <figure><figcaption>Cover</figcaption></figure>
+                <div class="col gap4">
+                    <h2>The Secret Garden</h2>
+                    <p>Frances Hodgson Burnett</p>
+                    <small>Fiction · 27 chapters</small>
+                </div>
+            </div>
+            <button data-wf-set="state=empty">Remove from shelf</button>
+        </article>
+        <article data-wf-when="state=empty" hidden class="col gap12"
+                 data-mark-title="Undo" data-mark="Restore the book without navigating to another page.">
+            <h2>Your shelf is empty</h2>
+            <p>You removed <em>The Secret Garden</em>.</p>
+            <button data-primary data-wf-set="state=saved">Undo removal</button>
+        </article>
+    </main>
+</body>
+</html>
