@@ -1470,7 +1470,7 @@
                         type: 'DEV_PARAMS_UPDATE',
                         params: payload,
                         replace: true
-                    }, '*');
+                    }, window.location.origin);
                 } else {
                     loadIframeForSlot(slot, vp);
                 }
@@ -1946,7 +1946,8 @@
 
             // Listen to iframe bridge events
             window.addEventListener('message', function (event) {
-                var data = event && event.data;
+                if (event.origin !== window.location.origin) return;
+                var data = event.data;
                 if (!data || typeof data !== 'object') return;
                 if (data.type !== 'DEV_BRIDGE_READY' && data.type !== 'DEV_STATE_SYNC') return;
 

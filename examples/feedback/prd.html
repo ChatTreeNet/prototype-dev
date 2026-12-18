@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Feedback requirements</title>
+    <link rel="stylesheet" href="../_runtime/wireframe.css">
+    <script src="../_runtime/bridge-core.js" defer></script>
+</head>
+<body>
+    <main class="wf-container col gap16">
+        <h1>Feedback requirements</h1>
+        <nav class="row gap8">
+            <button data-wf-set="iteration=1">First</button>
+            <button data-wf-set="iteration=2">Next</button>
+            <button data-wf-set="iteration=all">All</button>
+        </nav>
+        <article id="REQ-01" data-wf-when="iteration=!2" data-wf-reveal="iteration=1" class="col gap8">
+            <h2>REQ-01 · Preserve the draft</h2>
+            <p id="AC-01">AC-01 · Review a draft offline, reconnect and send without retyping.</p>
+            <div><button data-wf-scenario="retry">Try offline recovery</button></div>
+        </article>
+        <article id="REQ-02" data-wf-when="iteration=2,all" data-wf-reveal="iteration=2" hidden>
+            <h2>REQ-02 · Offer writing tips</h2>
+            <p>Use Scope Lens to compare the inline hint with expandable guidance.</p>
+            <button data-wf-scenario="start">Review the hint</button>
+        </article>
+    </main>
+</body>
+</html>

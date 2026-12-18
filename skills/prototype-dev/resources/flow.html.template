@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Flow review</title>
+    <link rel="stylesheet" href="../_runtime/wireframe.css">
+    <script src="../_runtime/bridge-core.js" defer></script>
+</head>
+<body>
+    <main class="wf-container col gap16">
+        <h1>Flow review</h1>
+        <nav class="row wrap gap8">
+            <button data-wf-set="section=all">Overview</button>
+            <button data-wf-set="section=journey">Journey</button>
+            <button data-wf-set="section=matrix">States</button>
+            <button data-wf-set="section=audit">Review notes</button>
+        </nav>
+        <article data-wf-when="section=all,journey" class="col gap8">
+            <h2>Journey</h2>
+            <p>Open the home page, expand the details and close them to return to the starting state.</p>
+            <div><a role="button" href="index.html" data-wf-scenario="s1">Try the first step</a></div>
+        </article>
+        <article data-wf-when="section=all,matrix">
+            <h2>State coverage</h2>
+            <table>
+                <thead><tr><th>State</th><th>Expected result</th></tr></thead>
+                <tbody>
+                    <tr><td>Default</td><td>Details start collapsed.</td></tr>
+                    <tr><td>Exit</td><td>Collapse the details without leaving the page.</td></tr>
+                    <tr><td>Empty, loading, error, extreme</td><td>Not applicable to this static disclosure.</td></tr>
+                </tbody>
+            </table>
+        </article>
+        <article data-wf-when="section=all,audit">
+            <h2>Review notes</h2>
+            <p>Check keyboard access and narrow screens. Record any issues with a scenario and expected result.</p>
+        </article>
+    </main>
+</body>
+</html>

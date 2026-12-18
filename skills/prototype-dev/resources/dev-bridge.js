@@ -110,7 +110,7 @@
   function postToParent(payload) {
     if (global.parent && global.parent !== global) {
       try {
-        global.parent.postMessage(payload, '*');
+        global.parent.postMessage(payload, global.location.origin);
       } catch (err) {
         // Ignore cross-origin postMessage restrictions
       }
@@ -489,7 +489,6 @@
       e.stopPropagation();
       var nextMode = isAllMode ? 'show' : 'all';
       notifyStateChange({ notes: nextMode });
-      emitChange({ initial: false, source: 'page' });
     });
     extra.appendChild(toggleAll);
 
@@ -500,7 +499,6 @@
     hideBtn.addEventListener('click', function (e) {
       e.stopPropagation();
       notifyStateChange({ notes: 'hide' });
-      emitChange({ initial: false, source: 'page' });
     });
     extra.appendChild(hideBtn);
 
@@ -620,8 +618,6 @@
 
   function notifyStateChange(partialParams) {
     var updated = updateUrlParams(partialParams, false);
-    mountReactiveSlots({ initial: false, source: 'page' });
-    applyWireframeDirectives(getParams(collectDefaultsFromListeners()));
     postToParent({
       type: 'DEV_STATE_SYNC',
       params: partialParams || {},
@@ -629,9 +625,15 @@
       pathname: global.location.pathname,
       filename: getCurrentFilename()
     });
+    emitChange({ initial: false, source: 'page' });
   }
 
   function navigateWithDevParams(targetUrl, extraParams) {
+    var target = new URL(targetUrl, global.location.href);
+    if (target.origin !== global.location.origin) {
+      global.location.href = target.href;
+      return;
+    }
     var current = getParams();
     var urlParts = String(targetUrl || '').split('#');
     var baseAndQuery = urlParts[0].split('?');
@@ -697,7 +699,8 @@
   }
 
   global.addEventListener('message', function (event) {
-    var data = event && event.data;
+    if (global.parent === global || event.source !== global.parent || event.origin !== global.location.origin) return;
+    var data = event.data;
     if (!data || typeof data !== 'object') return;
     if (data.type === 'DEV_PARAMS_UPDATE') {
       updateUrlParams(data.params || {}, Boolean(data.replace));
@@ -720,7 +723,6 @@
           var patch = {};
           patch[key] = val;
           notifyStateChange(patch);
-          emitChange({ initial: false, source: 'page' });
         }
       }
       var toaster = target.closest('[data-wf-toast]');

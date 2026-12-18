@@ -134,7 +134,7 @@ Registers a handler that runs once when the DOM is ready (merging URL query para
 ```js
 ProtoDevBridge.onParamsChange(function (params, meta) {
   // params: { auth: 'guest', modal: 'closed', dev_device: 'desktop', dev_ua: 'MacIntel' }
-  // meta:   { initial: true | false, source: 'url' | 'dev' }
+  // meta:   { initial: true | false, source: 'url' | 'dev' | 'page' }
   renderAuthState(params.auth === 'logged_in');
   toggleModal(params.modal === 'open');
 }, {
@@ -145,7 +145,7 @@ ProtoDevBridge.onParamsChange(function (params, meta) {
 
 ### `ProtoDevBridge.notifyStateChange(partialParams)`
 
-Call this whenever user interaction *inside* the prototype changes a state that corresponds to a parameter in `dev.config.js`. It updates the iframe's URL query string + `sessionStorage` and notifies `dev.html` so sidebar parameter controls stay synchronized.
+Call this whenever user interaction *inside* the prototype changes a state that corresponds to a parameter in `dev.config.js`. It updates the iframe's URL query string + `sessionStorage` and notifies `dev.html` so sidebar parameter controls stay synchronized. It also calls each local parameter listener once. Keep the listener focused on rendering to avoid an update loop.
 
 ```js
 function openLoginModal() {

@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Interactive prototype</title>
+</head>
+<body>
+  <main>
+    <h1>Interactive prototype</h1>
+    <details>
+      <summary>Show details</summary>
+      <p>Replace this with the next step in your flow.</p>
+    </details>
+  </main>
+</body>
+</html>

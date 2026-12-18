@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Review feedback</title>
+    <link rel="stylesheet" href="../_runtime/wireframe.css">
+    <script src="../_runtime/bridge-core.js"></script>
+</head>
+<body>
+    <main class="wf-container col gap16" data-req="REQ-01">
+        <h1>Review feedback</h1>
+        <article id="draft" class="col gap12">
+            <p id="preview" style="overflow-wrap: anywhere"></p>
+            <div data-wf-when="network=offline" hidden>
+                <p role="alert">You’re offline. Your draft is saved.</p>
+                <button data-wf-set="network=online">Reconnect</button>
+            </div>
+            <button id="send" data-primary data-wf-when="network=!offline">Send</button>
+            <a href="index.html">Edit draft</a>
+        </article>
+        <p role="status" hidden>Feedback sent.</p>
+    </main>
+    <script>
+        const store = ProtoDevBridge.createDemoStore('feedback');
+        const message = store.read().text || '';
+        document.querySelector('#preview').textContent = message || 'Your draft is empty.';
+        const send = document.querySelector('#send');
+        send.disabled = !message.trim();
+        send.addEventListener('click', () => {
+            store.write({});
+            document.querySelector('#draft').hidden = true;
+            document.querySelector('[role=status]').hidden = false;
+        });
+    </script>
+</body>
+</html>
