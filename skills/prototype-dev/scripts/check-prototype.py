@@ -21,7 +21,30 @@ const sandbox = { window: {} };
 vm.runInNewContext(fs.readFileSync(file, 'utf8'), sandbox, { filename: file, timeout: 500 });
 console.log(JSON.stringify(sandbox.window.PROTO_DEV_CONFIG));
 """
-PRD_ID = r"(?:DEC|REQ|AC)-\d+"
+DESIGN_READER = """
+const fs = require('node:fs');
+const vm = require('node:vm');
+// Load the bundled scripts independently of the host project's package.json module type.
+function loadScript(filename) {
+  const sandbox = { module: { exports: {} }, exports: {} };
+  vm.runInNewContext(fs.readFileSync(filename, 'utf8'), sandbox, { filename });
+  return sandbox.module.exports;
+}
+const marked = loadScript('marked.umd.js');
+const { readIndex } = loadScript('architecture.js');
+const { file, options } = JSON.parse(fs.readFileSync(0, 'utf8'));
+const tokens = marked.lexer(fs.readFileSync(file, 'utf8'));
+const links = [];
+let sections = 0;
+marked.walkTokens(tokens, token => {
+  if (token.type === 'heading' && token.depth === 2) sections++;
+  if (token.type === 'link') links.push(token.href);
+});
+const index = options.length ? Object.fromEntries(readIndex(tokens, options)) : {};
+console.log(JSON.stringify({ sections, index, links }));
+"""
+PRD_ID = r"(?:DEC|REQ|AC)-\d+[a-z]?"
+META_IDS = {"prd": "prd", "blueprint": "flow", "architecture": "architecture"}
 
 
 class Html(HTMLParser):
@@ -119,6 +142,27 @@ def verify(root):
             error(config_file, 1, f"{label}: unknown device {view['device']!r}")
         check_params(page, view.get("params", {}), label)
 
+    def read_design(path, options=()):
+        if not path.is_file():
+            error(config_file, 1, f"missing architecture source {path}")
+            return {}
+        result = subprocess.run(["node", "-e", DESIGN_READER], cwd=SKILL / "resources/runtime",
+                                input=json.dumps({"file": str(path), "options": options}),
+                                text=True, capture_output=True)
+        if result.returncode:
+            error(path, 1, result.stderr.strip())
+            return {}
+        document = json.loads(result.stdout)
+        if prd.get("sourceMarkdown"):
+            for href in document["links"]:
+                link = urlsplit(href)
+                if link.scheme or link.netloc or not link.fragment:
+                    continue
+                if ((path.parent / unquote(link.path)).resolve() == (root / prd["sourceMarkdown"]).resolve()
+                        and unquote(link.fragment) not in prd_ids):
+                    error(path, 1, f"unknown PRD anchor in {href!r}")
+        return document
+
     html = {path: Html(path) for path in sorted(root.rglob("*.html"))
             if "node_modules" not in path.relative_to(root).parts}
     config_file = root / "dev.config.js"
@@ -129,7 +173,7 @@ def verify(root):
     devices = {device.get("id") if isinstance(device, dict) else device for device in config.get(
         "devices", ["desktop", "tablet", "mobile"]
     )}
-    meta = {key: config[key] for key in ("prd", "blueprint") if config.get(key)}
+    meta = {key: config[key] for key in META_IDS if config.get(key)}
     page_params = {}
     for device in config.get("devices", []):
         if isinstance(device, str) and device not in {"desktop", "client", "tablet", "mobile"}:
@@ -145,9 +189,12 @@ def verify(root):
     for side, view in config.get("comparisonDefaults", {}).items():
         check_view(view, f"comparisonDefaults.{side}")
 
+    meta_by_id = {}
     for label, view in meta.items():
-        if view.get("id", label) in pages:
+        key = view.get("id", META_IDS[label])
+        if key in pages or key in meta_by_id:
             error(config_file, 1, f"{label} view duplicates a page ID")
+        meta_by_id[key] = label
     used_files = set()
     for page in [*pages.values(), *meta.values()]:
         path = (root / page.get("file", "")).resolve()
@@ -161,15 +208,46 @@ def verify(root):
             if "default" in definition:
                 check_params(page, {key: definition["default"]}, f"page {page.get('id')}")
 
+    prd = meta.get("prd", {})
+    prd_html = html.get((root / prd.get("file", "")).resolve())
+    prd_ids = set(prd_html.ids) if prd_html else set()
+    architecture = meta.get("architecture", {})
+    design_page = html.get((root / architecture.get("file", "")).resolve())
+    bundled_design = design_page and any(
+        urlsplit(attrs.get("src") or "").path.endswith("/_runtime/architecture.js")
+        for _, tag, attrs in design_page.tags if tag == "script"
+    )
+    iteration = architecture.get("params", {}).get("iteration", {})
+    options = iteration.get("options", [])
+    default_iteration = iteration.get("default", options[0]["value"] if options else "")
+    design_sections = {}
+    if architecture.get("sourceMarkdown"):
+        source = root / architecture["sourceMarkdown"]
+        document = read_design(source, options if bundled_design else [])
+        if bundled_design:
+            if not options:
+                design_sections[""] = document.get("sections", 0)
+            for key, entry in document.get("index", {}).items():
+                if entry.get("path"):
+                    detail = read_design(source.parent / entry["path"])
+                    design_sections[key] = detail.get("sections", 0)
+    elif bundled_design:
+        error(config_file, 1, "architecture.sourceMarkdown is required by the bundled view")
+
     for sid, scenario in scenarios.items():
-        mode = scenario.get("mode", "comparison" if "comparison" in scenario else "single")
-        if mode in ("prd", "blueprint"):
+        mode = scenario.get("mode") or meta_by_id.get(scenario.get("pageId")) or (
+            "comparison" if "comparison" in scenario else "single")
+        if mode in META_IDS:
             if mode not in meta:
                 error(config_file, 1, f"scenario {sid!r}: {mode} view is missing")
                 continue
             check_params(meta[mode], scenario.get("params", {}), f"scenario {sid}")
             anchor = scenario.get("hash", "").lstrip("#")
             page = html.get((root / meta[mode].get("file", "")).resolve())
+            section = re.fullmatch(r"section-([1-9]\d*)", anchor) if mode == "architecture" else None
+            selected = scalar(scenario.get("params", {}).get("iteration", default_iteration))
+            if section and int(section[1]) <= design_sections.get(selected, 0):
+                continue
             if anchor and page and anchor not in page.ids:
                 error(config_file, 1, f"scenario {sid!r}: unknown anchor {anchor!r}")
         elif mode == "comparison":
@@ -180,9 +258,6 @@ def verify(root):
         else:
             error(config_file, 1, f"scenario {sid!r}: unknown mode {mode!r}")
 
-    prd = meta.get("prd", {})
-    prd_html = html.get((root / prd.get("file", "")).resolve())
-    prd_ids = set(prd_html.ids) if prd_html else set()
     if prd.get("sourceMarkdown"):
         source = root / prd["sourceMarkdown"]
         if not source.is_file():

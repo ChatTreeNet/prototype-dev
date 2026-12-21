@@ -154,6 +154,7 @@
     postToParent({
       type: 'DEV_BRIDGE_READY',
       pathname: global.location ? global.location.pathname : '',
+      hash: global.location ? global.location.hash : '',
       filename: getCurrentFilename(),
       params: getParams()
     });
@@ -554,11 +555,15 @@
     var current = getParams();
     var isSamePage = target.pathname === global.location.pathname;
     var workbench = getParentWorkbench();
-    var globalParams = (workbench && workbench.__PROTO_DEV_SHELL__.config.globalParams) || {};
+    var shell = workbench && workbench.__PROTO_DEV_SHELL__;
+    var globalParams = (shell && shell.config.globalParams) || {};
+    var shared = shell && shell.sharedReviewParams
+      ? shell.sharedReviewParams(shell.getPageByPathname(global.location.pathname), shell.getPageByPathname(target.pathname), current)
+      : {};
     var targetSearch = target.searchParams;
 
     Object.keys(current).forEach(function (key) {
-      if (!isSamePage && !Object.prototype.hasOwnProperty.call(CROSS_PAGE_CARRY_KEYS, key) && !Object.prototype.hasOwnProperty.call(globalParams, key)) return;
+      if (!isSamePage && !Object.hasOwn(CROSS_PAGE_CARRY_KEYS, key) && !Object.hasOwn(globalParams, key) && !Object.hasOwn(shared, key)) return;
       if (!targetSearch.has(key) && current[key] !== undefined && current[key] !== '') {
         targetSearch.set(key, String(current[key]));
       }
@@ -825,7 +830,10 @@
 
   setupLinkInterception();
   setupWireframeInteractions();
-  global.addEventListener('hashchange', revealAnchor);
+  global.addEventListener('hashchange', function () {
+    postToParent({ type: 'DEV_ANCHOR_CHANGE', pathname: global.location.pathname, hash: global.location.hash });
+    revealAnchor();
+  });
 
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') {

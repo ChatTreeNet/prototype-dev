@@ -1,7 +1,7 @@
 ---
 name: prototype-dev
 description: >-
-  Build or iterate on clickable static HTML prototypes, from wireframes to interactive product flows. Use for device previews, reproducible scenarios, side-by-side comparisons, scope and PRD reviews, and browser acceptance checks.
+  Build or iterate on clickable static HTML prototypes, from wireframes to interactive product flows. Use for device previews, reproducible scenarios, side-by-side comparisons, reviewing scope, PRDs and technical designs in a prototype workbench, and browser acceptance checks.
 ---
 
 # Prototype Dev
@@ -18,6 +18,7 @@ Run the scripts relative to this skill directory. The examples use a target path
 | A single prototype with device frames, parameters and comparison | `scripts/init-prototype.sh prototype/demo` | `dev.html` |
 | Multi-page state, review tools, or several prototypes in one project | Prepare the shared runtime below, then use `--shared` | `dev.html` |
 | A journey and a state coverage table | Use `--with-flow` in place of `--shared` | Blueprint in `dev.html` |
+| A Markdown technical design with optional iteration filters | Use `--with-architecture` alone or with `--with-flow` | Architecture in `dev.html` |
 
 For a shared workbench, install the runtime once beside the prototype directories. Serve their common parent over HTTP.
 
@@ -38,6 +39,7 @@ Initialization preserves authored files. If adding a workbench to existing HTML,
 3. Put reviewable states in `page.params` and shared choices such as role or locale in `globalParams`. Use `data-wf-when` for visibility, `data-wf-set` for actions and `data-mark` for design notes. Use `onParamsChange` to render complex states and `notifyStateChange` for user actions. Avoid notifying from the render callback.
 4. In shared mode use `createDemoStore` for drafts or other mutable data that should survive a journey. Compare two states and confirm they remain independent. Keep real data and credentials out of URLs, storage and notes.
 5. For multi-iteration reviews, link requirements to named scenarios, show the current release fallback and verify the path back to a working state. See [Review and handoff](references/prototype-methodology.md). Use Inspect to capture the affected element, viewport and state when a reviewer flags an issue.
+6. When a technical proposal accompanies the prototype, keep the design in Markdown and use the [Architecture view](references/shared-workbench-api.md#architecture-and-shared-iteration) to show the selected iteration. Register new views manually in a preserved config. Check the links back to requirements and verify that changing the review iteration leaves business screens alone.
 
 ## Verify changes
 

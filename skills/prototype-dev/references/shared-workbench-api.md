@@ -63,6 +63,7 @@ window.PROTO_DEV_CONFIG = {
   // Optional full-bleed meta views (never put inside `pages`)
   prd: { id: 'prd', title: '需求规格 (PRD)', file: 'prd.html', params: {} },
   blueprint: { id: 'flow', title: '全景蓝图', file: 'flow.html', params: {} },
+  architecture: { id: 'architecture', title: '技术方案', file: 'architecture.html', sourceMarkdown: 'technical-design.md', params: {} },
 
   pages: [
     {
@@ -73,6 +74,49 @@ window.PROTO_DEV_CONFIG = {
   ]
 };
 ```
+
+### Architecture and shared iteration
+
+Run `scripts/init-prototype.sh prototype/demo --with-architecture` after installing the shared runtime. This adds `architecture.html` and `technical-design.md` when missing. The starter config registers the view. For an existing config, add the top-level `architecture` entry above. Without that entry the button stays hidden. A custom HTML view can omit `sourceMarkdown`.
+
+Open `dev.html?mode=architecture` to read a single Markdown design. The bundled page uses the local [Marked lexer](../resources/runtime/marked.LICENSE.md) and builds DOM elements for headings, paragraphs, lists, tables, links and code. It treats inline HTML as text, skips embedded media and passes Mermaid fences to the bridge. Each level-two heading adds a link such as `#section-1`. Keep the source and linked designs inside the served prototype directory.
+
+For a review spanning releases, reuse one definition in the participating views. The following example extends a config that already has all three views.
+
+```js
+const iteration = {
+  label: 'Iteration', type: 'segmented', shared: true, default: '1',
+  options: [
+    { value: '1', label: 'First' },
+    { value: '2', label: 'Next' },
+    { value: 'all', label: 'All' }
+  ]
+};
+const config = window.PROTO_DEV_CONFIG;
+for (const view of [config.prd, config.blueprint, config.architecture]) {
+  view.params.iteration = iteration;
+}
+config.scenarios.push({
+  id: 'recovery-design', title: 'Review recovery', mode: 'architecture',
+  params: { iteration: '1' }, hash: 'section-1'
+});
+```
+
+The shell shares a value only when both review views opt in and the destination accepts it. This applies to the view switcher and same-origin links handled by the bridge. Explicit destination parameters win. Use `globalParams` for state that also applies to business screens.
+
+With iteration options, `architecture.sourceMarkdown` points to an overview. Give each option except `all` a heading ending in `{#iteration-VALUE}` and a summary paragraph directly below it. Use letters, digits, underscores or hyphens for values. For a dedicated design, include a link of the form `./technical-design-NAME.md` in that paragraph.
+
+```md
+## Draft recovery {#iteration-1}
+
+[Keep the draft](./technical-design-1.md) until delivery is confirmed.
+
+## Writing tips {#iteration-2}
+
+Make tips expandable without changing draft storage.
+```
+
+`?mode=architecture&iteration=all` shows the index. Selecting the first iteration fetches its document. The second shows only its labeled summary. Link from a detailed design to the configured PRD source with `[AC-01](./requirements.md#AC-01)` to open the corresponding workbench requirement. The checker verifies the overview entries, linked design files, scenario sections and PRD anchors. The PRD ID check accepts a lowercase suffix such as `AC-01a`.
 
 ### Supported Device `shell` Types
 - `'macos'` (28px top menu) · `'window'` (36px titlebar) · `'ipad'` (24px status bar) · `'ios'` (44px status + 50px Safari bar + 83px bottom bar) · `'none'` (no OS chrome).

@@ -6,11 +6,12 @@ RESOURCES_DIR="${SCRIPT_DIR}/../resources"
 
 usage() {
   cat <<'EOF'
-Usage: init-prototype.sh <prototype-dir> [--standalone | --plain | --shared | --with-flow] [--force-config] [--refresh]
+Usage: init-prototype.sh <prototype-dir> [--standalone | --plain | --shared] [--with-flow] [--with-architecture] [--force-config] [--refresh]
   --standalone  Create a self-contained workbench and index.html (default).
   --plain       Only create a clickable index.html.
   --shared      Add a workbench when the sibling _runtime is already installed.
   --with-flow   Use shared mode and add a blueprint.
+  --with-architecture  Use shared mode and add a Markdown technical design view.
   --refresh     Explicitly replace standalone dev.html, dev-bridge.js and wireframe.css.
   --force-config  Replace the target's dev.config.js with the selected starter.
 Install or upgrade a shared runtime separately with sync-runtime.sh.
@@ -25,15 +26,17 @@ fail() {
 target=""
 mode=""
 with_flow=false
+with_architecture=false
 force_config=false
 refresh=false
 while [[ $# -gt 0 ]]; do
   case "$1" in
     -h|--help) usage; exit 0 ;;
-    --shared|--with-flow)
+    --shared|--with-flow|--with-architecture)
       [[ -z "$mode" || "$mode" == shared ]] || fail "Choose a single mode."
       mode=shared
       if [[ "$1" == --with-flow ]]; then with_flow=true; fi
+      if [[ "$1" == --with-architecture ]]; then with_architecture=true; fi
       ;;
     --standalone|--plain)
       [[ -z "$mode" || "$mode" == "${1#--}" ]] || fail "Choose a single mode."
@@ -109,6 +112,10 @@ case "$mode" in
     css="../_runtime/wireframe.css"
     bridge="../_runtime/bridge-core.js"
     if [[ "$with_flow" == true ]]; then copy_missing flow.html.template flow.html; fi
+    if [[ "$with_architecture" == true ]]; then
+      copy_missing architecture.html.template architecture.html
+      copy_missing technical-design.md.template technical-design.md
+    fi
     ;;
   standalone)
     if [[ "$refresh" == true ]]; then
@@ -135,13 +142,23 @@ fi
 if [[ "$force_config" == true || ( ! -e "$target/dev.config.js" && ! -L "$target/dev.config.js" ) ]]; then
   [[ ! -L "$target/dev.config.js" && ( ! -e "$target/dev.config.js" || -f "$target/dev.config.js" ) ]] ||
     fail "The config path must be a regular file."
-  if [[ "$mode" == shared && -f "$target/flow.html" ]]; then
-    sed 's|^  // blueprint:|  blueprint:|' "$RESOURCES_DIR/$config_template" > "$target/dev.config.js"
+  if [[ "$mode" == shared ]]; then
+    views=(-e '')
+    if [[ -f "$target/flow.html" ]]; then views+=(-e 's|^  // blueprint:|  blueprint:|'); fi
+    if [[ -f "$target/architecture.html" && -f "$target/technical-design.md" ]]; then
+      views+=(-e 's|^  // architecture:|  architecture:|')
+    fi
+    sed "${views[@]}" "$RESOURCES_DIR/$config_template" > "$target/dev.config.js"
   else
     cp "$RESOURCES_DIR/$config_template" "$target/dev.config.js"
   fi
-elif [[ "$with_flow" == true ]]; then
-  echo "[prototype-dev] Preserved dev.config.js. Register flow.html as the top-level blueprint if needed."
+else
+  if [[ "$with_flow" == true ]]; then
+    echo "[prototype-dev] Preserved dev.config.js. Register flow.html as the top-level blueprint if needed."
+  fi
+  if [[ "$with_architecture" == true ]]; then
+    echo "[prototype-dev] Preserved dev.config.js. Register architecture.html and sourceMarkdown under architecture if needed."
+  fi
 fi
 if [[ "$mode" == shared ]]; then
   echo "[prototype-dev] Serve $(dirname "$target") over HTTP and open $target/dev.html."

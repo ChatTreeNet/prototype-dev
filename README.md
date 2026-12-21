@@ -18,6 +18,14 @@ Try this prompt in your agent:
 
 > Use prototype-dev to build a reading list in prototype/books. Start with a wireframe. Show the saved and empty states side by side on mobile. Let me remove the last book and undo the action.
 
+To draft or review a proposal against existing code and requirements, install the optional [technical-design skill](skills/technical-design/SKILL.md). The Architecture view works with `prototype-dev` alone.
+
+```sh
+npx skills add ChatTreeNet/prototype-dev --skill technical-design
+```
+
+> Use technical-design to review draft recovery for this iteration. Trace REQ-01 through the existing code, identify what happens if a retry fails, and link each acceptance check to a prototype scenario.
+
 ## Choose a mode
 
 | Use case | Initializer option | Preview |
@@ -26,6 +34,7 @@ Try this prompt in your agent:
 | Preview one prototype on multiple devices | Default or `--standalone` | Serve the prototype directory |
 | Review scenarios, drafts and release scope | `--shared` | Serve the parent containing `_runtime` |
 | Include a journey and state coverage table | `--with-flow` | Open Blueprint in shared mode |
+| Review a Markdown technical design | `--with-architecture` | Open Architecture in shared mode |
 
 ## Try the standalone workbench
 
@@ -65,7 +74,7 @@ The [feedback example](examples/feedback) uses a local runtime and works without
 
 ```sh
 bash skills/prototype-dev/scripts/sync-runtime.sh examples
-bash skills/prototype-dev/scripts/init-prototype.sh examples/feedback --shared
+bash skills/prototype-dev/scripts/init-prototype.sh examples/feedback --with-architecture
 python3 -m http.server 8101 --bind 127.0.0.1 --directory examples
 ```
 
@@ -73,9 +82,10 @@ Open [the requirements](http://127.0.0.1:8101/feedback/dev.html?mode=prd). Choos
 
 - **Review a release** with `S`. Switch to P0 and watch the expandable tips become an inline hint. Press `I` to inspect an element, `N` for notes or `G` for the guide.
 - **Link to a requirement** with [a filtered deep link](http://127.0.0.1:8101/feedback/dev.html?mode=prd&iteration=1#REQ-02). The page reveals the linked item even when its iteration is hidden.
+- **Review the [technical design](http://127.0.0.1:8101/feedback/dev.html?mode=architecture&iteration=all)**. Open **First** and follow **AC-01** back to the PRD. Choose **Next**, then **Architecture**. The second iteration has only a summary. The [Markdown overview](examples/feedback/technical-design.md) links to the [first design](examples/feedback/technical-design-1.md).
 - **Share one runtime** across sibling prototypes. Run `sync-runtime.sh examples --check` to detect differences and `sync-runtime.sh examples --upgrade` to update the shared copy after reviewing local changes.
 
-See [Review and handoff](skills/prototype-dev/references/prototype-methodology.md) for modeling release scope, scenario data and acceptance checks.
+For a new prototype, combine `--with-flow --with-architecture` to include both views. Edit `technical-design.md` to replace the starter. If you already have a configuration, register the new view manually. The [shared API](skills/prototype-dev/references/shared-workbench-api.md#architecture-and-shared-iteration) explains how to share iteration filters with the PRD and Blueprint. See [Review and handoff](skills/prototype-dev/references/prototype-methodology.md) for release scope, scenario data and acceptance checks.
 
 ## Verify a prototype
 

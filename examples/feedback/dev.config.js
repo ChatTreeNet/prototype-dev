@@ -1,3 +1,12 @@
+const iteration = {
+    label: 'Iteration', type: 'segmented', shared: true, default: '1',
+    options: [
+        { value: '1', label: 'First' },
+        { value: '2', label: 'Next' },
+        { value: 'all', label: 'All' }
+    ]
+};
+
 window.PROTO_DEV_CONFIG = {
     id: 'feedback',
     name: 'Feedback',
@@ -19,20 +28,16 @@ window.PROTO_DEV_CONFIG = {
     ],
     prd: {
         id: 'prd', file: 'prd.html', sourceMarkdown: 'requirements.md',
-        params: {
-            iteration: {
-                label: 'Iteration', type: 'segmented', default: '1',
-                options: [
-                    { value: '1', label: 'First' },
-                    { value: '2', label: 'Next' },
-                    { value: 'all', label: 'All' }
-                ]
-            }
-        }
+        params: { iteration }
+    },
+    architecture: {
+        title: 'Feedback design', file: 'architecture.html', sourceMarkdown: 'technical-design.md',
+        params: { iteration }
     },
     scenarios: [
         { id: 'start', title: 'New message', pageId: 'draft', device: 'mobile' },
         { id: 'retry', title: 'Recover from an outage', pageId: 'draft', device: 'mobile', params: { network: 'offline' } },
+        { id: 'design', title: 'Draft recovery design', mode: 'architecture', params: { iteration: '1' }, hash: 'design' },
         {
             id: 'compare', title: 'Compare connections', mode: 'comparison',
             comparison: {

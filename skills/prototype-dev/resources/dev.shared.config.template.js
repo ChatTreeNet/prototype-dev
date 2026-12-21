@@ -45,7 +45,8 @@ window.PROTO_DEV_CONFIG = {
     }
   ],
 
-  // Optional meta views live outside `pages`. Register a local summary page if this prototype needs one.
+  // Optional review views live outside `pages`. Share an iteration control via params.iteration.shared.
+  // architecture: { id: 'architecture', title: '技术方案', file: 'architecture.html', sourceMarkdown: 'technical-design.md', params: {} },
   // prd: { id: 'prd', title: '需求规格 (PRD)', file: 'prd.html', params: { view: { label: '视图', type: 'segmented', default: 'all', options: [{ value: 'all', label: '全部' }, { value: 'p0', label: '仅 P0' }, { value: 'p1', label: 'P1 演进' }, { value: 'rules', label: '规则' }, { value: 'ac', label: '验收' }] } } },
   // blueprint: { id: 'flow', title: '旅程与六态全景', file: 'flow.html', params: { section: { label: '模块', type: 'segmented', default: 'all', options: [{ value: 'all', label: '全部' }, { value: 'journey', label: '旅程' }, { value: 'matrix', label: '六态矩阵' }, { value: 'audit', label: '走查' }] } } },
 

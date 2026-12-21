@@ -26,6 +26,52 @@ module.exports = async ({ browser, base, t, waitForText }) => {
         await page.waitForURL((url) => !url.hash && url.searchParams.get('iteration') === '1');
     });
 
+    await t.test('Architecture scopes the index, summary and design to the review iteration', async (child) => {
+        const { page, left } = await open(child, 'mode=architecture&iteration=all');
+        const design = left.locator('#design');
+        await waitForText(design, 'Designs by iteration');
+        assert.equal(await design.locator('table').count(), 0);
+        await design.getByText('Next · Read summary').click();
+        await waitForText(design, 'This iteration has a summary only.');
+        assert.doesNotMatch(await design.innerText(), /outage/);
+        assert.equal(await left.locator('#source').isVisible(), false);
+        await page.locator('#btnPrdView').click();
+        await left.locator('#REQ-02').waitFor();
+        assert.equal(await left.locator('#REQ-01').isVisible(), false);
+        await left.getByText('Technical design', { exact: true }).click();
+        await waitForText(design, 'Next · Summary');
+        await page.waitForURL((url) => url.searchParams.get('mode') === 'architecture' &&
+            url.searchParams.get('iteration') === '2');
+        await left.getByText('First', { exact: true }).click();
+        await waitForText(design.locator('table'), 'Save on each input');
+        assert.match(await left.locator('#source').getAttribute('href'), /technical-design-1\.md$/);
+        assert.doesNotMatch(await design.innerText(), /inline hint/);
+        await design.getByText('AC-01', { exact: true }).click();
+        await left.locator('#AC-01').waitFor();
+        await page.waitForURL((url) => url.hash === '#AC-01' && url.searchParams.get('mode') === 'prd' &&
+            url.searchParams.get('iteration') === '1');
+        await page.locator('#btnSingleView').click();
+        await left.locator('#message').waitFor();
+        assert.equal(new URL(page.url()).searchParams.has('iteration'), false);
+        assert.equal(await left.locator('body').evaluate(() => 'iteration' in ProtoDevBridge.getParams()), false);
+    });
+
+    await t.test('Architecture scenarios restore the anchor until the reviewer changes iteration', async (child) => {
+        const { page, left } = await open(child, 'scenario=design');
+        await waitForText(left.locator('#design'), 'State ownership');
+        assert.equal(new URL(page.url()).hash, '#design');
+        await page.reload();
+        await waitForText(left.locator('#design'), 'State ownership');
+        assert.equal(await left.locator('body').evaluate(() => location.hash), '#design');
+        await page.getByRole('button', { name: 'Next', exact: true }).click();
+        await waitForText(left.locator('#design'), 'Next · Summary');
+        await page.waitForURL((url) => !url.hash && !url.searchParams.has('scenario') &&
+            url.searchParams.get('iteration') === '2');
+        await page.locator('#btnComparisonView').click();
+        await left.locator('#message').waitFor();
+        assert.equal(new URL(page.url()).searchParams.has('iteration'), false);
+    });
+
     await t.test('AC-01: open a scenario from a requirement and recover a draft', async (child) => {
         const { page, left } = await open(child, 'mode=prd');
         await left.getByText('Next', { exact: true }).click();

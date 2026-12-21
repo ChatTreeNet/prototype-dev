@@ -150,7 +150,7 @@ test('scope, requirement IDs and filtered anchors are checked together', (t) => 
         };
     `
     );
-    fs.writeFileSync(path.join(root, 'requirements.md'), '## REQ-01 One rule\n## AC-01 Verify\n');
+    fs.writeFileSync(path.join(root, 'requirements.md'), '## REQ-01 One rule\n## AC-01a Verify\n');
     fs.writeFileSync(
         path.join(root, 'prd.html'),
         '<section id="REQ-01" data-wf-reveal="iteration=2"></section>'
@@ -165,11 +165,67 @@ test('scope, requirement IDs and filtered anchors are checked together', (t) => 
     assert.match(result.stderr, /unknown data-scope 'later'/);
     assert.match(result.stderr, /unknown requirement 'REQ-02'/);
     assert.match(result.stderr, /data-wf-reveal: invalid iteration='2'/);
-    assert.match(result.stderr, /PRD IDs differ.*AC-01/);
+    assert.match(result.stderr, /PRD IDs differ.*AC-01a/);
     fs.writeFileSync(
         path.join(root, 'prd.html'),
-        '<section id="REQ-01" data-wf-reveal="iteration=1"><p id="AC-01"></p></section>'
+        '<section id="REQ-01" data-wf-reveal="iteration=1"><p id="AC-01a"></p></section>'
     );
     fs.writeFileSync(path.join(root, 'index.html'), '<p data-scope="p0" data-req="REQ-01"></p>');
     ok(check());
+});
+
+test('architecture can accompany a blueprint and preserves existing files', (t) => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'prototype-design-'));
+    t.after(() => fs.rmSync(root, { force: true, recursive: true }));
+    const target = path.join(root, 'demo');
+    const check = () => spawnSync('python3', [path.join(scripts, 'check-prototype.py'), target], { encoding: 'utf8' });
+    ok(run('sync-runtime.sh', root));
+    assert.notEqual(run('init-prototype.sh', target, '--plain', '--with-architecture').status, 0);
+    ok(run('init-prototype.sh', target, '--with-architecture', '--with-flow'));
+    const config = path.join(target, 'dev.config.js');
+    const overview = path.join(target, 'technical-design.md');
+    fs.appendFileSync(config, `
+        const cfg = window.PROTO_DEV_CONFIG;
+        cfg.scenarios.push({ id: 'design', mode: 'architecture', hash: 'section-1' },
+                           { id: 'flow', mode: 'blueprint' });
+    `);
+    ok(check());
+
+    fs.appendFileSync(config, `
+        cfg.architecture.params.iteration = {
+            shared: true, default: '2', options: [{ value: '1' }, { value: '2' }, { value: 'all' }]
+        };
+        cfg.scenarios.push({ id: 'summary', pageId: 'architecture', params: { iteration: '1' } });
+    `);
+    fs.writeFileSync(overview, '## First {#iteration-1}\n\nSummary only.\n');
+    assert.match(check().stderr, /Missing summary for iteration 2/);
+    fs.appendFileSync(overview, '\n## Next {#iteration-2}\n\n[Read](./technical-design-next.md)\n');
+    assert.match(check().stderr, /missing architecture source .*technical-design-next.md/);
+    fs.writeFileSync(path.join(target, 'technical-design-next.md'), '# Next\n\n## Recovery\n');
+    ok(check());
+    fs.appendFileSync(config, `
+        cfg.prd = { file: 'prd.html', sourceMarkdown: 'requirements.md' };
+    `);
+    fs.writeFileSync(path.join(target, 'prd.html'), '<section id="REQ-01a"></section>');
+    fs.writeFileSync(path.join(target, 'requirements.md'), '## REQ-01a Recovery\n');
+    fs.appendFileSync(path.join(target, 'technical-design-next.md'), '\n[Rule](./requirements.md#REQ-01)\n');
+    assert.match(check().stderr, /unknown PRD anchor/);
+    fs.writeFileSync(path.join(target, 'technical-design-next.md'), '## Recovery\n\n[Rule](./requirements.md#REQ-01a)\n');
+    ok(check());
+    fs.appendFileSync(path.join(target, 'architecture.html'), '<!-- authored -->');
+    const before = snapshot(target);
+    ok(run('init-prototype.sh', target, '--with-architecture'));
+    assert.deepEqual(snapshot(target), before);
+
+    fs.appendFileSync(config, `
+        cfg.scenarios.push({ id: 'invalid', mode: 'architecture', params: { iteration: '4' }, hash: 'missing' });
+        cfg.architecture.id = cfg.blueprint.id;
+    `);
+    const result = check();
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /architecture view duplicates a page ID/);
+    assert.match(result.stderr, /invalid iteration='4'/);
+    assert.match(result.stderr, /unknown anchor 'missing'/);
+    fs.appendFileSync(config, 'delete cfg.architecture;');
+    assert.match(check().stderr, /architecture view is missing/);
 });

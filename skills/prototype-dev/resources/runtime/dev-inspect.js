@@ -142,16 +142,13 @@
   function buildInspectContextMeta(pick) {
     var slot = pick && pick.slot ? pick.slot : 1;
     var vp = S.viewports[slot === 2 ? 'right' : 'left'] || S.viewports.left;
-    var prdPage = S.getPrdPage();
-    var blueprintPage = S.getBlueprintPage();
-    var usePrd = slot === 1 && prdPage && ((pick && pick.filename === prdPage.file) || S.isPrdActive());
-    var useBp = !usePrd && slot === 1 && blueprintPage && ((pick && pick.filename === blueprintPage.file) || S.isBlueprintActive());
-    var page = usePrd ? prdPage : (useBp ? blueprintPage : ((pick && pick.filename ? S.getPageByFile(pick.filename) : null) || S.getPageById(vp.pageId)));
+    var meta = slot === 1 && S.getActiveMetaPage();
+    var page = meta || (pick && pick.filename ? S.getPageByFile(pick.filename) : null) || S.getPageById(vp.pageId);
     var dev = S.getDeviceById(vp.device);
     var activeScId = S.getActiveScenarioId();
     var scenario = activeScId ? S.scenariosList.find(function (s) { return s.id === activeScId; }) : null;
     var paramPairs = [];
-    var pObj = (pick && pick.params) || (usePrd ? S.getPrdParams() : (useBp ? S.getBlueprintParams() : vp.params)) || {};
+    var pObj = (pick && pick.params) || (meta ? S.getActiveMetaParams() : vp.params) || {};
     Object.keys(pObj).forEach(function (k) {
       if (k !== 'dev_device' && k !== 'dev_ua' && pObj[k] !== undefined && pObj[k] !== '') paramPairs.push(k + '=' + pObj[k]);
     });
@@ -161,7 +158,7 @@
       protoName: S.config.name || S.config.id || 'Prototype',
       file: (pick && pick.filename) || (page && page.file) || '',
       pageTitle: page ? page.title : '',
-      deviceLabel: usePrd ? 'Living PRD' : (useBp ? 'Blueprint' : (dev ? (dev.name + ' (' + dev.width + '×' + dev.height + ')') : '')),
+      deviceLabel: meta ? meta.label : (dev ? (dev.name + ' (' + dev.width + '×' + dev.height + ')') : ''),
       viewportLabel: pick && pick.viewport ? (pick.viewport.w + '×' + pick.viewport.h) : '',
       scenarioTitle: scenario ? scenario.title : '',
       paramsQuery: paramPairs.join('&')
@@ -260,7 +257,7 @@
 
   function syncInspectPinsToSlot(slot) {
     var vpKey = slot === 2 ? 'right' : 'left';
-    var page = (slot === 1 && S.isBlueprintActive()) ? S.getBlueprintPage() : S.getPageById(S.viewports[vpKey].pageId);
+    var page = (slot === 1 && S.getActiveMetaPage()) || S.getPageById(S.viewports[vpKey].pageId);
     var pins = [];
     if (inspectModeEnabled && page) {
       inspectQueue.forEach(function (entry, idx) {

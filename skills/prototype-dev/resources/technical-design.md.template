@@ -1,0 +1,11 @@
+# Home page details
+
+Keep the explanation on the home page so readers can check it without losing their place.
+
+## Interaction
+
+Use native `details` and `summary` elements. The browser owns the open state. A new visit starts collapsed. This interaction requires no new storage or network calls.
+
+## Verification
+
+Run scenario `s1`. Focus **Show details** with the keyboard. Press Enter to reveal the explanation, then press Enter again to collapse it. Check that focus stays on the same control.

@@ -101,9 +101,79 @@ test('clickable first preview and shared workbench contract', async (t) => {
         child.after(() => page.close());
         await page.goto(`${base}/fixtures/shared/dev.html?mode=blueprint`);
         const frame = page.frameLocator('#previewIframe1');
+        assert.equal(await page.locator('#btnArchitectureView').isVisible(), false);
         await frame.getByText('Try the first step').click();
         await frame.getByRole('heading', { name: 'Interactive prototype' }).waitFor();
         assert.equal(await page.locator('#scenarioSelect').inputValue(), 's1');
+    });
+
+    await t.test('the architecture starter reads local Markdown and keeps HTML inert', async (child) => {
+        const target = path.join(root, 'design');
+        shell('init-prototype.sh', target, '--with-architecture', '--with-flow');
+        fs.appendFileSync(path.join(target, 'technical-design.md'),
+            '\n\n<img src="missing" onerror="alert(1)">\n\n[Blocked](javascript:alert)\n');
+        const page = await browser.newPage();
+        page.setDefaultTimeout(5000);
+        child.after(() => page.close());
+        await page.goto(`${base}/fixtures/design/dev.html?mode=architecture#section-2`);
+        const frame = page.frameLocator('#previewIframe1');
+        await frame.getByRole('heading', { name: 'Verification' }).waitFor();
+        assert.equal(await frame.locator('#design img, #design a[href]').count(), 0);
+        assert.equal(await frame.locator('#outline a').count(), 2);
+        assert.equal(await frame.locator('body').evaluate(() => location.hash), '#section-2');
+        await frame.locator('#outline a').first().click();
+        await page.waitForURL(url => url.hash === '#section-1');
+        await page.locator('#btnBlueprintView').click();
+        await frame.getByText('Try the first step').waitFor();
+        assert.equal(new URL(page.url()).hash, '');
+        await page.locator('#btnArchitectureView').click();
+        await frame.getByRole('heading', { name: 'Home page details' }).waitFor();
+    });
+
+    await t.test('only opted-in review filters follow PRD, Blueprint and Architecture', async (child) => {
+        const target = path.join(root, 'reviews');
+        shell('init-prototype.sh', target, '--with-flow');
+        fs.appendFileSync(path.join(target, 'dev.config.js'), `
+            const cfg = window.PROTO_DEV_CONFIG;
+            const iteration = { shared: true, default: '1', options: [
+                { value: '1', label: 'First' }, { value: '2', label: 'Second' }
+            ] };
+            cfg.prd = { file: 'prd.html', params: { iteration, section: { default: 'rules' } } };
+            cfg.blueprint.params.iteration = iteration;
+            cfg.architecture = { id: 'design', file: 'design.html', params: { iteration } };
+        `);
+        for (const file of ['prd.html', 'design.html']) {
+            fs.writeFileSync(path.join(target, file), `
+                <script src="../_runtime/bridge-core.js"></script>
+                <p data-wf-when="iteration=2">Second release</p>
+                <p data-wf-when="iteration=1">First release</p>
+            `);
+        }
+        const page = await browser.newPage();
+        child.after(() => page.close());
+        page.setDefaultTimeout(5000);
+        const frame = page.frameLocator('#previewIframe1');
+        await page.goto(`${base}/fixtures/reviews/dev.html?page=design&iteration=2`);
+        await frame.getByText('Second release').waitFor();
+        await page.locator('#btnBlueprintView').click();
+        await frame.getByText('States', { exact: true }).click();
+        await page.waitForURL(url => url.searchParams.get('section') === 'matrix');
+        assert.equal(new URL(page.url()).searchParams.get('iteration'), '2');
+        await page.locator('#btnPrdView').click();
+        await frame.getByText('Second release').waitFor();
+        assert.equal(new URL(page.url()).searchParams.get('section'), 'rules');
+        await page.locator('#singleParamsContainer').getByText('First', { exact: true }).click();
+        await frame.getByText('First release').waitFor();
+        await page.locator('#btnArchitectureView').click();
+        await frame.getByText('First release').waitFor();
+        await page.waitForURL(url => url.searchParams.get('mode') === 'architecture' &&
+            url.searchParams.get('iteration') === '1' && !url.searchParams.has('section'));
+        await page.locator('#btnQuickInspect').press('i');
+        await frame.locator('body[style*="crosshair"]').waitFor();
+        await frame.getByText('First release').click();
+        const preview = page.locator('#inspectMdPreview');
+        await preview.filter({ hasText: 'design.html' }).waitFor({ state: 'attached' });
+        assert.match(await preview.textContent(), /iteration=1/);
     });
 
     await t.test(

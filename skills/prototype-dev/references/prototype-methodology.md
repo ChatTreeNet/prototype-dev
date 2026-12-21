@@ -39,13 +39,14 @@ Attach `data-req="REQ-01"` where it helps trace a prototype region to a PRD requ
 
 - `dev.config.js` defines pages, parameters and scenario presets. Use `data-wf-scenario` for links within the workbench.
 - The accepted project PRD owns product decisions, requirements and acceptance criteria. The workbench PRD links to those IDs. The optional `flow.html` owns the journey, state coverage and UX findings.
+- A technical design explains how the selected requirements will work. Trace one action to its final readback, identify the owner of each state change, and record what happens on a failed attempt. Keep the detailed design in one Markdown file per iteration and link to it from the overview. The [Architecture view](shared-workbench-api.md#architecture-and-shared-iteration) can display it directly.
 - The target repository's source and project guidance establish existing behavior, architecture and design conventions. Confirm intentional behavior changes against the approved PRD.
 - After launch, verify the shipped slice, link it from the archived PRD, and use the project's changelog workflow if requested. For a live follow-on slice, promote shipped `P0` to `REUSE` and scope the next batch explicitly. Archive or remove a completed prototype when the project workflow or the user calls for retirement.
 
 ## Review a change that spans releases
 
 1. Give each rule a stable ID in Markdown. Keep the same ID when its implementation moves to a later release. Use separate IDs for independently testable outcomes.
-2. Keep iteration, priority and delivery status separate. For example, a requirement can be urgent in the next release while the current release still needs a fallback. Register an `iteration` parameter on the PRD view and expose an “All” option. If acceptance spans releases, label which steps work now and which remain pending.
+2. Keep iteration, priority and delivery status separate. For example, a requirement can be urgent in the next release while the current release still needs a fallback. Reuse an `iteration` parameter with `shared: true` on the review views that follow the same schedule. Let “All” show the design index. Label summary-only iterations and distinguish verified outcomes from planned checks.
 3. Link each acceptance path to a scenario using `data-wf-scenario`. Use a direct page URL when testing a bookmark or missing context. Check that deep links reveal the targeted section even if a filter normally hides it.
 4. Validate the critical path with future controls hidden. Exercise a failed attempt, retry or cancel, then return to the entry point. Check for duplicate side effects. Use the same start state when comparing revisions.
 5. On handoff, record the source requirement ID, scenario, actor, starting state, action, expected outcome and observed gap. State which interactions still rely on simulated data.

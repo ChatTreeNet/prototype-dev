@@ -107,13 +107,21 @@
 
   function getDeviceById(id) { return devicesMap[id] || devicesList[0]; }
 
-  var prdPage = (config.prd && typeof config.prd === 'object' && config.prd.file)
-    ? { id: config.prd.id || 'prd', title: config.prd.title || '需求规格 (PRD)', file: config.prd.file, params: config.prd.params || {} }
-    : null;
-
-  var blueprintPage = (config.blueprint && typeof config.blueprint === 'object' && config.blueprint.file)
-    ? { id: config.blueprint.id || 'flow', title: config.blueprint.title || '全景蓝图', file: config.blueprint.file, params: config.blueprint.params || {} }
-    : null;
+  var metaByMode = Object.create(null);
+  function registerMeta(mode, id, label, title, icon) {
+    var page = config[mode];
+    if (!page || !page.file) return;
+    metaByMode[mode] = {
+      mode: mode, id: page.id || id, title: page.title || title, label: label,
+      status: icon + ' ' + label + ' (全宽无设备壳)', file: page.file, params: page.params || {}
+    };
+  }
+  registerMeta('prd', 'prd', 'Living PRD', '需求规格 (PRD)', '📄');
+  registerMeta('blueprint', 'flow', 'Blueprint', '全景蓝图', '⑂');
+  registerMeta('architecture', 'architecture', 'Architecture', '技术架构', '◇');
+  var metaPages = Object.values(metaByMode);
+  var prdPage = metaByMode.prd || null;
+  var blueprintPage = metaByMode.blueprint || null;
 
   var scenariosList = Array.isArray(config.scenarios) ? config.scenarios : [];
   var activeScenarioId = null;
@@ -133,14 +141,28 @@
 
   function isPrdActive() { return currentMode === 'prd' && Boolean(prdPage); }
   function isBlueprintActive() { return currentMode === 'blueprint' && Boolean(blueprintPage); }
-  function isMetaModeActive() { return isPrdActive() || isBlueprintActive(); }
-  function getActiveMetaPage() { return isPrdActive() ? prdPage : (isBlueprintActive() ? blueprintPage : null); }
-  function getActiveMetaParams() { return isPrdActive() ? prdParams : (isBlueprintActive() ? blueprintParams : {}); }
+  function getActiveMetaPage() { return metaByMode[currentMode] || null; }
+  function isMetaModeActive() { return Boolean(getActiveMetaPage()); }
+  function getActiveMetaParams() { return metaState[currentMode] || {}; }
+  function findMeta(mode, id) {
+    return metaByMode[mode] || metaPages.find(function (page) { return page.id === id; });
+  }
+  function sharedReviewParams(from, to, params) {
+    var shared = {};
+    if (!metaPages.includes(from) || !metaPages.includes(to)) return shared;
+    Object.keys(from.params).forEach(function (key) {
+      var def = to.params[key];
+      if (from.params[key].shared && def && def.shared && params[key] !== undefined && isValidParamValue(def, params[key])) {
+        shared[key] = params[key];
+      }
+    });
+    return shared;
+  }
   function getPageById(pageId) { return config.pages.find(function (p) { return p.id === pageId; }) || config.pages[0]; }
   function getPageByFile(filename) { return config.pages.find(function (p) { return p.file === filename; }) || null; }
   function getPageByPathname(pathname) {
     if (!pathname) return null;
-    return [prdPage, blueprintPage].concat(config.pages).find(function (page) {
+    return metaPages.concat(config.pages).find(function (page) {
       if (!page || !page.file) return false;
       var url = new URL(page.file, window.location.href);
       return url.origin === window.location.origin && url.pathname === pathname;
@@ -205,8 +227,7 @@
     return next;
   }
 
-  var prdParams = prdPage ? getDefaultParamsForPage(prdPage) : {};
-  var blueprintParams = blueprintPage ? getDefaultParamsForPage(blueprintPage) : {};
+  var metaState = Object.create(null);
   var viewports = {
     left: { device: devicesList[0].id, pageId: config.pages[0].id, params: {} },
     right: { device: (devicesList[1] || devicesList[0]).id, pageId: (config.pages[1] || config.pages[0]).id, params: {} }
@@ -217,23 +238,22 @@
     var urlParams = new URLSearchParams(window.location.search);
     var reqMode = urlParams.get('mode');
     var reqPage = urlParams.get('page');
+    var requestedMeta = findMeta(reqMode, reqPage);
     if (reqMode === 'comparison') currentMode = 'comparison';
-    else if (prdPage && (reqMode === 'prd' || reqPage === prdPage.id)) currentMode = 'prd';
-    else if (blueprintPage && (reqMode === 'blueprint' || reqPage === blueprintPage.id)) currentMode = 'blueprint';
+    else if (requestedMeta) currentMode = requestedMeta.mode;
 
-    if (prdPage) {
-      var prdOv = {};
-      Object.keys(getMergedParamDefs(prdPage)).forEach(function (k) { if (urlParams.has(k)) prdOv[k] = urlParams.get(k); });
-      prdParams = sanitizeParamsForPage(prdPage, prdOv);
-    }
-    if (blueprintPage) {
-      var bpOv = {};
-      Object.keys(getMergedParamDefs(blueprintPage)).forEach(function (k) { if (urlParams.has(k)) bpOv[k] = urlParams.get(k); });
-      blueprintParams = sanitizeParamsForPage(blueprintPage, bpOv);
-    }
+    metaPages.forEach(function (page) {
+      var overrides = {};
+      if (page.mode === currentMode) {
+        Object.keys(getMergedParamDefs(page)).forEach(function (k) {
+          if (urlParams.has(k)) overrides[k] = urlParams.get(k);
+        });
+      }
+      metaState[page.mode] = sanitizeParamsForPage(page, overrides);
+    });
 
     var defaultLeft = (config.comparisonDefaults && config.comparisonDefaults.left) || {};
-    var isMetaReqPage = reqPage && ((prdPage && reqPage === prdPage.id) || (blueprintPage && reqPage === blueprintPage.id));
+    var isMetaReqPage = findMeta(null, reqPage);
     var initialPageId = (reqPage && !isMetaReqPage ? reqPage : null) ||
       (currentMode === 'comparison' ? defaultLeft.pageId : null) || config.defaultPage || defaultLeft.pageId || config.pages[0].id;
     var initialPage = getPageById(initialPageId);
@@ -243,7 +263,8 @@
     var urlOv = {};
     urlParams.forEach(function (val, k) {
       if (RESERVED_WORKBENCH_KEYS[k]) return;
-      if (k === 'mode' && (val === 'comparison' || val === 'prd' || val === 'blueprint' || val === 'single')) return;
+      if (k === 'mode' && ['comparison', 'prd', 'blueprint', 'architecture', 'single'].includes(val)) return;
+      if (isMetaModeActive() && !Object.hasOwn(config.globalParams || {}, k)) return;
       urlOv[k] = val;
     });
     viewports.left = {
@@ -300,7 +321,10 @@
     if (isMetaModeActive()) {
       search.set('mode', currentMode);
       var metaP = getActiveMetaParams();
-      Object.keys(metaP || {}).forEach(function (k) { search.set(k, metaP[k]); });
+      Object.keys(metaP).forEach(function (k) { search.set(k, metaP[k]); });
+      metaPages.forEach(function (page) {
+        if (page.mode !== currentMode) Object.assign(metaState[page.mode], sharedReviewParams(getActiveMetaPage(), page, metaP));
+      });
     } else {
       var state = viewports.left;
       search.set('page', state.pageId);
@@ -403,8 +427,8 @@
   }
 
   function getScenarioMode(sc) {
-    if (prdPage && (sc.mode === 'prd' || sc.pageId === prdPage.id)) return 'prd';
-    if (blueprintPage && (sc.mode === 'blueprint' || sc.pageId === blueprintPage.id)) return 'blueprint';
+    var meta = findMeta(sc.mode, sc.pageId);
+    if (meta) return meta.mode;
     return sc.mode === 'comparison' || (!sc.mode && sc.comparison) ? 'comparison' : 'single';
   }
 
@@ -416,14 +440,9 @@
       'badges';
     scopeViewMode = normalizeScopeView(initScope);
     if (isInitial && isMetaModeActive() && sc.hash && !metaHash) metaHash = sc.hash;
-    if (currentMode === 'prd') {
-      prdParams = sanitizeParamsForPage(prdPage, sc.params || {});
-      if (!isInitial) { updateScenarioHeaderMeta(); updateScopeControlsUI(); setPrdView(true, sc.hash || ''); }
-      return;
-    }
-    if (currentMode === 'blueprint') {
-      blueprintParams = sanitizeParamsForPage(blueprintPage, sc.params || {});
-      if (!isInitial) { updateScenarioHeaderMeta(); updateScopeControlsUI(); setBlueprintView(true, sc.hash || ''); }
+    if (isMetaModeActive()) {
+      metaState[currentMode] = sanitizeParamsForPage(getActiveMetaPage(), sc.params || {});
+      if (!isInitial) { updateScenarioHeaderMeta(); updateScopeControlsUI(); setMetaView(currentMode, true, sc.hash || ''); }
       return;
     }
     if (currentMode === 'comparison' && sc.comparison) {
@@ -701,9 +720,8 @@
   function resetParams(side) {
     clearActiveScenario();
     if (side !== 'right' && isMetaModeActive()) {
-      var metaPage = getActiveMetaPage();
-      var defaults = getDefaultParamsForPage(metaPage);
-      if (isPrdActive()) prdParams = defaults; else blueprintParams = defaults;
+      metaHash = '';
+      metaState[currentMode] = getDefaultParamsForPage(getActiveMetaPage());
       renderParamsPanel('single'); syncWorkbenchUrl(); pushMetaParamsToSlot1(); updateTimestamp();
       return;
     }
@@ -951,6 +969,7 @@
     [
       [document.getElementById('btnPrdView'), currentMode === 'prd'],
       [document.getElementById('btnBlueprintView'), currentMode === 'blueprint'],
+      [document.getElementById('btnArchitectureView'), currentMode === 'architecture'],
       [document.getElementById('btnSingleView'), currentMode === 'single'],
       [document.getElementById('btnComparisonView'), currentMode === 'comparison']
     ].forEach(function (pair) {
@@ -963,8 +982,8 @@
   function setSingleView(skipReload) {
     var prevMode = currentMode;
     if (prevMode !== 'single' && !skipReload) clearActiveScenario();
-    var wasMeta = prevMode === 'prd' || prevMode === 'blueprint';
-    if (wasMeta) syncGlobalParams(prevMode === 'prd' ? prdParams : blueprintParams, viewports.left.params);
+    var wasMeta = isMetaModeActive();
+    if (wasMeta) syncGlobalParams(getActiveMetaParams(), viewports.left.params);
     currentMode = 'single';
     document.getElementById('devGrid').classList.remove('comparison-mode');
     document.getElementById('iframeContainer2').classList.add('hidden');
@@ -982,8 +1001,8 @@
   function setComparisonView() {
     var prevMode = currentMode;
     if (prevMode !== 'comparison') clearActiveScenario();
-    var wasMeta = prevMode === 'prd' || prevMode === 'blueprint';
-    if (wasMeta) syncGlobalParams(prevMode === 'prd' ? prdParams : blueprintParams, viewports.left.params);
+    var wasMeta = isMetaModeActive();
+    if (wasMeta) syncGlobalParams(getActiveMetaParams(), viewports.left.params);
     currentMode = 'comparison';
     document.getElementById('devGrid').classList.add('comparison-mode');
     document.getElementById('iframeContainer2').classList.remove('hidden');
@@ -1002,10 +1021,12 @@
     syncWorkbenchUrl(); updateTimestamp(); renderMarksDock();
   }
 
-  function setMetaView(modeName, pageObj, paramsObj, skipSyncGlobals, hash) {
+  function setMetaView(modeName, skipSyncGlobals, hash) {
+    var pageObj = metaByMode[modeName];
+    var paramsObj = metaState[modeName];
     if (!pageObj) return;
     var prevMode = currentMode;
-    var prevParams = prevMode === 'prd' ? prdParams : (prevMode === 'blueprint' ? blueprintParams : viewports.left.params);
+    var prevParams = metaState[prevMode] || viewports.left.params;
     if (!skipSyncGlobals && prevMode !== modeName) {
       clearActiveScenario();
       syncGlobalParams(prevParams, paramsObj);
@@ -1018,15 +1039,15 @@
     updateSingleDeviceVisibility(); updateModeButtons();
     renderPagesList('single'); renderParamsPanel('single'); loadPageNotes(pageObj.file);
     var statusEl = document.getElementById('deviceSimStatus');
-    if (statusEl) statusEl.textContent = modeName === 'prd' ? '📄 Living PRD (全宽无设备壳)' : '⑂ Blueprint (全宽无设备壳)';
+    if (statusEl) statusEl.textContent = pageObj.status;
     applyDeviceConfig('iframeContainer1', viewports.left.device);
     metaHash = hash ? '#' + String(hash).replace(/^#/, '') : '';
     loadMetaIntoSlot1(pageObj, paramsObj, metaHash);
     syncWorkbenchUrl(); updateTimestamp();
   }
 
-  function setPrdView(skipSyncGlobals, hash) { setMetaView('prd', prdPage, prdParams, skipSyncGlobals, hash); }
-  function setBlueprintView(skipSyncGlobals, hash) { setMetaView('blueprint', blueprintPage, blueprintParams, skipSyncGlobals, hash); }
+  function setPrdView(skipSyncGlobals, hash) { setMetaView('prd', skipSyncGlobals, hash); }
+  function setBlueprintView(skipSyncGlobals, hash) { setMetaView('blueprint', skipSyncGlobals, hash); }
 
   function syncLeftToRight() {
     clearActiveScenario();
@@ -1111,7 +1132,7 @@
     if (el) el.textContent = new Date().toLocaleTimeString();
   }
   function visitLiveSite() {
-    window.open(isMetaModeActive() ? buildMetaUrl(getActiveMetaPage(), getActiveMetaParams()) : buildTargetUrl(viewports.left, false), '_blank');
+    window.open(isMetaModeActive() ? buildMetaUrl(getActiveMetaPage(), getActiveMetaParams(), metaHash) : buildTargetUrl(viewports.left, false), '_blank');
   }
 
   function postToSlot(slot, payload) {
@@ -1249,14 +1270,12 @@
     modal.classList.toggle('hidden', !guideModalVisible);
     if (guideModalVisible) {
       switchGuideTab(tabId || activeGuideTab || 'cheatsheet');
-      var prdJump = document.getElementById('btnGuideJumpPrd');
-      if (prdJump) prdJump.classList.toggle('hidden', !prdPage);
-      var bpJump = document.getElementById('btnGuideJumpBlueprint');
-      if (bpJump) bpJump.classList.toggle('hidden', !blueprintPage);
     }
   }
 
-  function handleMetaBridgeReady(modeName, metaPage, incomingData, incomingScope, slot) {
+  function handleMetaBridgeReady(metaPage, incomingData, incomingScope, slot) {
+    var modeName = metaPage.mode;
+    if (typeof incomingData.hash === 'string') metaHash = incomingData.hash;
     if (currentMode !== modeName) {
       clearActiveScenario();
       currentMode = modeName;
@@ -1264,7 +1283,7 @@
       document.getElementById('iframeContainer2').classList.add('hidden');
       updateSingleDeviceVisibility(); updateModeButtons(); renderPagesList('single'); loadPageNotes(metaPage.file);
       var stEl = document.getElementById('deviceSimStatus');
-      if (stEl) stEl.textContent = modeName === 'prd' ? '📄 Living PRD (全宽无设备壳)' : '⑂ Blueprint (全宽无设备壳)';
+      if (stEl) stEl.textContent = metaPage.status;
       applyDeviceConfig('iframeContainer1', viewports.left.device);
     }
     var incomingMetaParams = incomingData.params || {};
@@ -1273,7 +1292,7 @@
     var hadInvalidMeta = Object.keys(metaDefs).some(function (k) {
       return incomingMetaParams[k] !== undefined && !isValidParamValue(metaDefs[k], incomingMetaParams[k]);
     });
-    if (modeName === 'prd') prdParams = sanitized; else blueprintParams = sanitized;
+    metaState[modeName] = sanitized;
     renderParamsPanel('single'); syncWorkbenchUrl();
     if (hadInvalidMeta) pushMetaParamsToSlot1();
     if (slot === 1 && incomingScope) { scopeViewMode = normalizeScopeView(incomingScope); updateScopeControlsUI(); }
@@ -1293,6 +1312,14 @@
 
     if (data.type === 'DEV_TOGGLE_GUIDE') { toggleGuideModal(); return; }
     if (data.type === 'DEV_OPEN_SCENARIO') { if (data.scenarioId) applyScenario(data.scenarioId); return; }
+    if (data.type === 'DEV_ANCHOR_CHANGE') {
+      if (slot === 1 && isMetaModeActive() && getPageByPathname(data.pathname) === getActiveMetaPage()) {
+        metaHash = data.hash;
+        clearActiveScenario();
+        syncWorkbenchUrl();
+      }
+      return;
+    }
     if (data.type === 'DEV_OPEN_PRD') { if (prdPage) setPrdView(false, data.hash || ''); return; }
     if (data.type === 'DEV_SET_SCOPE_VIEW') { setScopeViewMode(data.mode); return; }
     if (data.type === 'DEV_SCOPE_SYNC') {
@@ -1318,9 +1345,11 @@
     if (data.type === 'DEV_BRIDGE_READY') {
       bridgeReady[slot] = true;
       var navigatedPage = getPageByPathname(data.pathname);
-      if (slot === 1 && navigatedPage && navigatedPage === prdPage) { handleMetaBridgeReady('prd', prdPage, data, incomingScope, slot); return; }
-      if (slot === 1 && navigatedPage && navigatedPage === blueprintPage) { handleMetaBridgeReady('blueprint', blueprintPage, data, incomingScope, slot); return; }
-      if (navigatedPage && navigatedPage !== prdPage && navigatedPage !== blueprintPage) {
+      if (slot === 1 && metaPages.includes(navigatedPage)) {
+        handleMetaBridgeReady(navigatedPage, data, incomingScope, slot);
+        return;
+      }
+      if (navigatedPage && !metaPages.includes(navigatedPage)) {
         var leftLeftMeta = vpKey === 'left' && isMetaModeActive();
         if (leftLeftMeta || navigatedPage.id !== viewports[vpKey].pageId) {
           clearActiveScenario();
@@ -1376,14 +1405,19 @@
   document.addEventListener('DOMContentLoaded', function () {
     initFloatToolbarState();
     initStateFromConfigAndUrl();
-    var prdBtn = document.getElementById('btnPrdView');
-    var bpBtn = document.getElementById('btnBlueprintView');
-    if (!prdPage && prdBtn) prdBtn.classList.add('hidden');
-    if (!blueprintPage && bpBtn) bpBtn.classList.add('hidden');
-    if (Boolean(prdPage) !== Boolean(blueprintPage)) {
-      if (prdPage && prdBtn) prdBtn.classList.add('col-span-2');
-      if (blueprintPage && bpBtn) bpBtn.classList.add('col-span-2');
-    }
+    var buttons = document.querySelectorAll('[data-meta-mode]');
+    buttons.forEach(function (button) {
+      var mode = button.dataset.metaMode;
+      var page = metaByMode[mode];
+      button.classList.toggle('hidden', !page);
+      if (!page) return;
+      var guide = button.closest('#guideModal');
+      button.classList.toggle('col-span-2', !guide && metaPages.length % 2 === 1 && page === metaPages[metaPages.length - 1]);
+      button.addEventListener('click', function () {
+        setMetaView(mode);
+        if (guide) toggleGuideModal(false);
+      });
+    });
     renderBrandHeader(); renderScenariosPanel();
     renderDevicesList('single'); renderDevicesList('left'); renderDevicesList('right');
     renderPagesList('single'); renderPagesList('left'); renderPagesList('right');
@@ -1397,8 +1431,7 @@
     loadPageNotes(getActiveSinglePage().file);
     updateTimestamp();
 
-    if (currentMode === 'prd' && prdPage) setPrdView(true, metaHash);
-    else if (currentMode === 'blueprint' && blueprintPage) setBlueprintView(true, metaHash);
+    if (isMetaModeActive()) setMetaView(currentMode, true, metaHash);
     else if (currentMode === 'comparison') { setComparisonView(); loadIframeForSlot(1, viewports.left); loadIframeForSlot(2, viewports.right); }
     else { setSingleView(true); loadIframeForSlot(1, viewports.left); }
 
@@ -1491,7 +1524,9 @@
     getPageById: getPageById, getPageByFile: getPageByFile, getPageByPathname: getPageByPathname, getDeviceById: getDeviceById,
     isPrdActive: isPrdActive, isBlueprintActive: isBlueprintActive,
     getPrdPage: function () { return prdPage; }, getBlueprintPage: function () { return blueprintPage; },
-    getPrdParams: function () { return prdParams; }, getBlueprintParams: function () { return blueprintParams; },
+    getPrdParams: function () { return metaState.prd || {}; }, getBlueprintParams: function () { return metaState.blueprint || {}; },
+    getActiveMetaPage: getActiveMetaPage, getActiveMetaParams: getActiveMetaParams,
+    sharedReviewParams: sharedReviewParams,
     getCurrentMode: function () { return currentMode; }, getActiveScenarioId: function () { return activeScenarioId; },
     isNotesVisible: function () { return notesVisible; }, hideNotes: function () { notesVisible = false; var np = document.getElementById('notesPanel'); if (np) np.classList.add('translate-y-full'); },
     copyTextWithFlash: copyTextWithFlash, silentCopyTextInParent: silentCopyTextInParent
